@@ -1,5 +1,9 @@
 # Decisions — EPUB to Audiobook
 
+## 28 November 2026 — Retire the Baby Mynah Cape Town audiobook candidate
+
+Dave rejected this voice after hearing the first three pages of Zeinab Badawi’s *An African History of Africa*. Retire this adapter and recipe from the South African audiobook shortlist. [Listening record](VOICES.md#28-november-2026--cape-town-voice-on-badawi).
+
 ## 28 November 2026 — The regional desk failed by ear
 
 Dave rejected every accent performance on the November regional listening desk. Withdraw its accent recommendations. Preserve general narration votes independently. Reserve an accent recommendation for a particular take that meets Dave’s listening bar on audiobook prose. Earlier “acceptable” or “quality floor” ratings, provider locales, transcription accuracy and speed do not meet that bar. [Listening record](VOICES.md#28-november-2026--regional-listening-desk-rejected).

@@ -1,5 +1,7 @@
 # Project Status & Remaining Tasks
 
+Dave rejected the Baby Mynah Cape Town reading on Badawi’s first three pages. The candidate is retired for audiobook use and has no live Studio catalogue entry. [Listening verdict](VOICES.md#28-november-2026--cape-town-voice-on-badawi).
+
 ## 28 November 2026 — Regional desk listening verdict
 
 Dave rejected the accent performances on the regional desk. The timing and text-coverage measurements below still describe those recordings. The Australian accent shortlist from that desk is empty. Fish S2 Pro Cillian and Higgs Cillian have separate, positive Irish audiobook evidence. [Exact scope and CPU round three](VOICES.md#28-november-2026--regional-listening-desk-rejected).

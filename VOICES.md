@@ -6,6 +6,10 @@ In Studio, open **Voices → Voices by model** and choose the region under **Hea
 
 For a custom narrator, open **Voices → Clone a voice**, choose the engine and upload one clean WAV. ZONOS3 can reuse the resulting speaker embedding across a book. Its upload checks whether the standard preview reached the end. The original reference, a complete preview and a convincing accent answer three different questions. The linked experiment includes the same reference through several engines and an uninterrupted 1,410-word reading. [Accent and GPU chapter tests](evaluations/new-engines/ACCENT-GPU-2026-11-27.md).
 
+## 28 November 2026 — Cape Town voice on Badawi
+
+**Retire for audiobook narration.** Dave heard the 5:18 Baby Mynah reading of Badawi’s Introduction, pages 1–3, and rejected the overall performance. He gave no separate verdict on accent drift, pacing or pronunciation. [Exact take and production details](evaluations/new-engines/REGIONAL-NARRATORS-2026-11-28.md#badawi-book-verdict).
+
 ## 28 November 2026 — Regional listening desk rejected
 
 Dave rejected the accent performances across the regional desk. That includes Natasha and the synthesized regional takes shown there. Retain the source WAV identities, timing results, and general narration scores. William did not appear in the desk. His older acceptable result is below the bar for recommending him as a high-quality Australian narrator. The desk included neither of the Irish Cillian book performances.
