@@ -34,6 +34,103 @@ For the next chapter comparison, use the same 10–15 minutes for every candidat
 - **Zyphra ZONOS3-Mini** has an official NVIDIA serving path through SGLang-Omni and a WebGPU path. A matched GPU run can reuse the Imogen preset from the approved CPU recordings. The vendor throughput figures describe its own hardware and workload. [Zyphra’s 12 November release](https://huggingface.co/blog/Zyphra/zonos3-mini) · [Model card](https://huggingface.co/Zyphra/ZONOS3-Mini)
 - **Kale TTS 1 Base**, published 17 November, is an Apache-2.0 desktop/GPU English model with ten designed stock voices, including the British newsreader Amy. Its model card reports quality variation across family sizes. Studio has no local audition. [Model card, revision 98f4baa0](https://huggingface.co/KaleComputer/kale-tts-1-base/tree/98f4baa0aa07d39e4e4fe8d8c2dbf86d892067f2)
 
+## 9 November 2026 ? Early-November TTS landscape scan (open-weight & API releases since 29 October)
+
+**Research only; no synthesis, credit use, account changes or engine/default change.**
+Surveyed the Hugging Face Hub TTS model stream and upstream release channels for new models and updates between 29 October and 9 November 2026 against our active project constraints (**zero out-of-pocket cash budget**, human listening first, local CPU or free GPU/included credit routes).
+
+### 1. New CPU & Pocket-TTS ecosystem drops (31 Oct ? 9 Nov 2026)
+
+- **`BlueRoseLabs/Silencio-2` (released 31 Oct / 1 Nov 2026):**
+  - **What it is:** A 112 MB fine-tune of Kyutai's `kyutai/pocket-tts` (18M architecture) trained to follow inline paralinguistic sound tags (`[sigh]`, `[laugh]`, `[gasp]`, `[cough]`, `[clear_throat]`) and span emotion tags (`<happy>`, `<sad>`, `<angry>`, `<fear>`, `<surprised>`, `<whisper>`) while keeping 24 kHz zero-shot voice cloning from a short reference clip.
+  - **Hardware / Speed:** Runs on local CPU (~20x faster than real time on 4 CPU threads reported by upstream; supports `quantize=True` INT8 on CPU).
+  - **Licence:** CC-BY-4.0 (`model.safetensors`, standalone `silencio2` inference package).
+  - **Project relevance:** Directly addresses a known gap in our CPU stack (Pocket TTS has strong clarity/speed on CPU, and Dave rated Pocket 100M Bill Boerst / Caro Davy "pretty robust", but stock Pocket has no inline emotion/paralinguistic tags). Note that Silencio-2 is built on the **18M** Pocket base rather than the 100M main checkpoint, so baseline prose quality on unadorned narration must be compared against stock Pocket 100M before considering it for books.
+  - **Source:** [`BlueRoseLabs/Silencio-2`](https://huggingface.co/BlueRoseLabs/Silencio-2) at commit `20930f5f6a6b` (read 9 November 2026).
+
+- **`fdemelo/pocket-tts-fastdec-18m` (released 9 Nov 2026):**
+  - **What it is:** A distilled 2.05M-parameter (8.2 MB fp32) causal convolutional + channel-pruned SEANet drop-in replacement for Pocket-TTS's Mimi decoder (`114 MMAC/s` vs `435 MMAC/s` stock), keeping the stock Flow LM, voice embeddings and Mimi encoder (so voice cloning still works). Also released in `7m` and `2m` variants.
+  - **Licence:** CC-BY-4.0 (weights) / MIT (code).
+  - **Project relevance:** Useful if deploying Pocket-TTS on constrained edge/Pi hardware (e.g. `khpi5`), though Zorin's i5-12400 already runs full Pocket 100M comfortably faster than real time.
+  - **Source:** [`fdemelo/pocket-tts-fastdec-18m`](https://huggingface.co/fdemelo/pocket-tts-fastdec-18m) at commit `1bd84f117b78` (read 9 November 2026).
+
+- **`ConwayResearch/Underdog-Woof` (released 5?6 Nov 2026):**
+  - **What it is:** A 40.6 MB pure-NumPy CPU English TTS model with two preset voices (`Juno` and `Mira`), 402 MB peak RAM, reporting 13.8x real-time speed on a single CPU thread and 1.42% WER on the Gradium TTS Hard Cases benchmark (dates, phone numbers, prices, codes).
+  - **Licence / Boundary:** Custom non-commercial (`underdog-non-commercial-1.0`), preset voices only (no zero-shot voice cloning), and the repo distributes sample WAVs/benchmarks while pointing interactive synthesis to `underdog.ai/woof`. Monitor only unless runnable weights are published.
+  - **Source:** [`ConwayResearch/Underdog-Woof`](https://huggingface.co/ConwayResearch/Underdog-Woof) at commit `be7029605397` (read 9 November 2026).
+
+- **`klein-ml/Klein-TTS-X1.5-Pro` (released 3 Nov 2026):**
+  - **What it is:** A 13.1M-parameter StyleTTS2/ISTFTNet-style generator (`en`, `es`, `fr`, `it`) with 17 blendable preset voices, distilled from synthetic speech with WavLM feature loss. Ships in fp32 and a ternary (1.58-bit) + FP4 quantized variant; faster than real time on CPU.
+  - **Licence / Boundary:** Apache-2.0, `lexicon_gb.json.gz` and `lexicon_us.json.gz` included. However, upstream's own benchmark table reports that `Kokoro-82M` still scores higher on UTMOS (4.52 vs 4.44) and SCOREQ (4.87 vs 4.70), and it has no zero-shot cloning. Since Kokoro is already below our current human audiobook bar, Klein-TTS-X1.5-Pro does not warrant an audition ahead of Pocket/Nano.
+  - **Source:** [`klein-ml/Klein-TTS-X1.5-Pro`](https://huggingface.co/klein-ml/Klein-TTS-X1.5-Pro) at commit `25e0e73bebba` (read 9 November 2026).
+
+- **`empero-ai/PiVo-1.4M` (released 1 Nov 2026):**
+  - **What it is:** Ultra-micro 1.4M-parameter ONNX/FARGAN CPU model (16 kHz mono, 2 preset voices). Upstream explicitly notes a metallic/robotic texture on some sentences. Not an audiobook contender.
+  - **Source:** [`empero-ai/PiVo-1.4M`](https://huggingface.co/empero-ai/PiVo-1.4M) at commit `515d84fc3420` (read 9 November 2026).
+
+### 2. New & updated open-weight GPU/cloning models (late Oct ? 9 Nov 2026)
+
+- **`Edge0/Audio8-TTS-Realistic-Air` (released 14 Oct, updated 2 Nov 2026):**
+  - **What it is:** The 0.6B successor to `Audio8-TTS-Preview-0.6b` (which we rejected on 5 Sept 2026 for volume pumping and garbled speech on sentences >150 chars), trained for improved speech realism across 23 languages with a 44.1 kHz neural codec, zero-shot cloning and SGLang-Omni serving support.
+  - **Licence:** Apache-2.0.
+  - **Project relevance:** Worth noting only because it specifically targets the realism/prosody limitations of `Preview-0.6b`, though any future test would have to prove that the >150-character sentence degradation is actually gone before spending time on it.
+  - **Source:** [`Edge0/Audio8-TTS-Realistic-Air`](https://huggingface.co/Edge0/Audio8-TTS-Realistic-Air) at commit `23c305cc013f` (read 9 November 2026).
+
+- **`gradium/phonon-40m-en` & `gradium/phonon-40m-multilingual` (updated 28 Oct 2026):**
+  - **What it is:** Gradium followed up `phonon-31m-en` (Apache-2.0, which we tested in October) with a slightly larger **40M** English and multilingual checkpoint including `model.q4k.gguf` and `model.q8.gguf` for CPU inference.
+  - **Licence:** `cc-by-nc-4.0` (unlike `phonon-31m-en`'s Apache-2.0; fine for personal homelab audiobooks).
+  - **Source:** [`gradium/phonon-40m-en`](https://huggingface.co/gradium/phonon-40m-en) at commit `bc7e8ae7e543` (read 9 November 2026).
+
+- **`openbmb/VoxCPM2` (updated 9 Nov 2026) & `maya-research/maya2-native` (updated 3 Nov 2026):**
+  - **VoxCPM2:** 2B tokenizer-free diffusion-autoregressive model outputting native **48 kHz** audio with controllable voice cloning and voice design under Apache-2.0 (`openbmb/VoxCPM2` commit `7936080b4116`). Requires GPU (fits free Colab L4 / Kaggle T4).
+  - **Maya 2 Native:** 1.7B Qwen3-based streaming TTS with Mimi codec, 20 voices and zero-shot cloning under Apache-2.0 (`maya-research/maya2-native` commit `87a83efdd655`), primarily focused on English + 11 Indian languages.
+
+## 29 October 2026 — Deepgram “Two new LLMs built for voice” email assessed
+
+**Research only; no synthesis, credit use, account changes or engine/default change.**
+Read Dave's attached email screenshot and the full matching official announcement
+by Ed Anuff, dated29 October. Mailbox retrieval was unavailable: MCPProxy's
+discovered khpi5 email/connection surface could not resolve because upstream
+tool discovery had not completed. Do not describe this as a downloaded email.
+
+- **Think-Live** manages conversational timing/interruptions and is GA inside
+  Voice Agent API; **Think-Fast** produces text/tool calls, not audio. Neither
+  announcement supplies a new Cillian clone or a free local CPU TTS engine.
+  Official LLM docs identify `think-fast` at `/v1/think`: Early Access is free
+  but restricted to enrolled current contract customers, not unlocked by a PAYG
+  key or credit balance. Think-Fast requires MIP, with requests retained for
+  training/abuse monitoring. No production or manuscript experiment proposed.
+- **Flux TTS expansion**: nine additional languages GA with normalization,
+  32 further languages Early Access. The23 October changelog records230 new
+  voices across41 additional languages and explicitly says English voices are
+  unchanged. This expands foreign-language narration options; it is not evidence
+  of improved English/Irish accent fidelity or Cillian cloning. No new listening
+  verdict. Product-page language counts differ from the dated announcement/docs;
+  do not silently merge them into a larger confirmed GA count.
+- **RCS / Daily / Pipecat**: context/prosody metadata and live-agent infrastructure,
+  potentially relevant to a future spoken library assistant. They do not establish
+  better static-book narration or solve current word-completeness/accent gates.
+- **Cost checked29 October**: Flux TTS PAYG USD0.045/1,000 input characters;
+  Aura-2 USD0.030. A600,000-character book is therefore USD27 / USD18 in credits
+  before retries. Existing finite credits can cover permitted use, but no new
+  recurring free TTS entitlement is established by this email. The advertised
+  Flux matching-credit promotion has not had its eligibility terms verified.
+- **Useful separate current capability**: official Flux batch API documents
+  inline IPA pronunciation controls (Early Access). A bounded future audition
+  could test difficult names; this has not been rendered/heard and is not
+  evidence of a fix. `expressivity` defaults0; non-default values are beta and
+  explicitly increase hallucination/pronunciation-error risk. No tuning changed.
+
+Authoritative sources read29 October2026: [matching announcement](https://deepgram.com/blog/voice-agents-that-keep-the-thread),
+[LLM access/model terms](https://developers.deepgram.com/docs/llm),
+[LLM models](https://developers.deepgram.com/docs/llm/models),
+[dated TTS release](https://developers.deepgram.com/changelog/2026/10/23),
+[RCS/acquisition announcement](https://deepgram.com/blog/daily-pipecat-deepgram),
+[Flux batch API](https://developers.deepgram.com/reference/speak/v-2/audio/generate),
+[pricing](https://deepgram.com/pricing).
+Hosted API model IDs are service identifiers, not immutable weight commits;
+no open-weight TTS licence/download was supplied by these announcements.
+
 ## Project test rubric
 
 A discovery is not a production recommendation. It must first pass the repository's existing gates:
@@ -113,6 +210,764 @@ Sources: [runtime](https://github.com/FireRedTeam/FireRedTTS3), [weights](https:
 - Catalogue labels, `en_gb` normalisation and promptable "accent" fields never count as accent-quality evidence without authentic-reference listening.
 
 ## Watch log
+
+### 29 October 2026 — Proper Cillian/Pocket versus Cillian/Turbo CPU comparison
+
+Dave's Pocket clone verdict is **“nice but very American.”** Cillian accent
+fidelity has not passed; the robust Bill/Caro preset verdicts remain separate.
+At Dave's explicit request, rendered Turbo with the identical24.8s reference WAV
+and same six paragraphs/458words, CPU only. New171.48s take is alongside unchanged
+Pocket152.50s at `evaluations/new-engines/output/october-2026-audition/cillian/`.
+
+All retained words machine-checked for omissions, additions and substitutions.
+Two initial tense-ending flags were repaired: a short group with another seed,
+and paragraph4 as one complete59-word take after the short-group variants still
+failed. No source words changed; rejected takes retained. Same pinned Turbo
+code/model and stock supported sampling; gain-only output. All three bounded
+CPU containers removed and product healthy; no cloud spend/default/deployment
+change. Human Turbo/Cillian likeness/accent verdict pending. Versions, source
+hashes, timings and limitations are in DECISIONS “same-reference Turbo CPU”.
+[Official pinned conditioning/parameters](https://github.com/resemble-ai/chatterbox/blob/5de7a54aa4e5e2baadb0182dde554908b48b85c2/src/chatterbox/tts_turbo.py).
+
+### 29 October 2026 — Pocket Cillian CPU cloning unlocked; Turbo and Deepgram restored to the same-text comparison
+
+Dave heard the longer Pocket Bill/Caro takes: both “pretty robust”, possible CPU
+winner pending Turbo. Faster Fish/Cillian is acceptable but loses accent strength,
+with artefacts, changing voice and background noise. Retain that exact boundary.
+
+Hugging Face's davedavem account was genuinely denied access to the cloning
+checkpoint; khpi5 supplied no alternate working credential. Dave completed the
+provider's access conditions. The pinned official October cloning weights then
+downloaded, and Pocket confirmed actual cloning on CPU, same canonical Cillian
+reference / temperature0.3 / four steps. Six original paragraphs/458words:
+152.50s audio, all words matched without regeneration. New likeness/accent
+listening verdict pending; no application/default/deployment change.
+
+Chatterbox Turbo/Arthur control:168.90s, CPU-only isolated Zorin containers,
+stock supported sampling defaults, verified exact code/model/reference. One
+sentence group and the final paragraph replaced after word-check flags; all
+retained groups pass. Different narrator and CPU hardware, so do not treat this
+as a same-speaker or controlled speed comparison. Temporary containers removed;
+live services healthy. Full provenance and rejected takes retained.
+
+**Deepgram had been omitted from the retained table; corrected.** Official API
+verified USD126.95741 existing balance in one project. New Pandora same-text
+164.22s sample passes all six without regeneration.2673 input characters at
+current PAYG Aura2 USD0.030/1000 = USD0.08019 estimated credit usage. Provider
+balance remains unchanged immediately; billing may lag. Credit-only bounded
+sample, no paid fallback. Existing credit is finite, not a monthly free grant.
+At600k input characters a book is USD18 credits before retries. The heard older
+Pandora result remains outstanding; new sample still needs Dave's ears.
+
+Player: `evaluations/new-engines/output/october-2026-audition/cpu/listen.html`.
+Same source text, new-vs-existing badges and paragraph controls for five cached
+tracks. Full proof, versions/licences, parameters and cost dates in DECISIONS
+“Pocket CPU cloning unblocked”. Free GPU spreading remains possible for matching
+hardware/recipes; ordinary Kaggle T4x2 and Colab T4/L4 do not fit native Drama3's
+48GB documented minimum. Earlier accepted S2Pro has separate compatible routes.
+[Official Pocket model/access](https://huggingface.co/kyutai/pocket-tts),
+[Deepgram pricing](https://deepgram.com/pricing),
+[Deepgram balance API](https://developers.deepgram.com/reference/manage/billing/list).
+
+### 29 October 2026 — Bill/Caro chosen; faster Fish/Cillian checked and delivered
+
+Dave chose **Bill Boerst and Caro Davy**, rejecting the other voices in this
+short-audition batch. Same-text six-paragraph CPU follow-ups are now ready:
+Bill158.82s and Caro176.26s. One paragraph per voice replaced after strict ASR
+flags; exact text/hash/word comparisons, full decode and browser playback/seek
+verified. Longer human listening verdict pending. Other retained engines remain
+in the audit, with their existing voice/take boundaries.
+
+Dave's Firefox screenshot verifies Modal Usage limitUSD30 / net Spend limitUSD0.
+No persistent volumes were created. The faster Fish experiment used the pinned
+SGLang-Omni maintainer runtime and same FP8 Drama3/Cillian reference. Base-image
+metadata conflicts were caught on CPU, then resolved with a clean documented
+install. The native0.3/.7 sampler transfer failed completeness and is excluded.
+The documented reference recipe (1.0/1.0/epsilon0.001, no top-k or seed) produced
+12.726s batch4 synthesis for458 words. Four candidate takes failed strict word
+checks and were replaced with passing serial counterparts from that same
+recipe; the full192.341s assembly is checked, but **not yet heard/approved**.
+All rejected clips retained. No production defaults/deployment changed.
+
+Including selected replacement-call times, warm synthesis19.899s projects
+**USD5.61 in credits per100k words**, before startup (~USD0.21), further retries,
+I/O and any GPU wait for QA. This is a six-paragraph scenario, not a guaranteed
+book cost or sustained quality pass. Experiment/build totalUSD0.72241802 metered,
+**USD0 billed**; all four own apps stopped and containers empty. Full provenance,
+exact versions, recipe controls, pass rates and cost boundary: DECISIONS
+“Faster Fish/Cillian”. Player/offline manifest under
+`evaluations/new-engines/output/october-2026-audition/selected/`.
+[Official pinned serving cookbook](https://github.com/sgl-project/sglang-omni/blob/d9c3e708a613515e189134de119209f443c9ae19/docs/cookbook/fishaudio_drama3.md).
+
+### 29 October 2026 — Zero-cash requirement; engine-retention audit and six more Pocket voices
+
+Dave explicitly requires no out-of-pocket audiobook payment and asks that the
+broader acceptable engine portfolio not be silently discarded. DECISIONS now
+records this as the active constraint, superseding the historical GBP2 paid
+fallback. The completed audition's temporary USD2 extra authorisation does not
+become recurring cloud permission. No further API synthesis or GPU rental was
+started in this follow-up; the new samples use local CPU only.
+
+**Portfolio audit:** the latest sustained test deliberately covered Fish/Pocket
+but did not reject the other October engines. Keep Phonon's full-precision Hugh
+(solid/bland; ordinary text okay, Irish weak), Kitten (Saoirse's voice disliked,
+engine decent; older Rosie/Jasper still accepted), and Ming's instruction-guided
+storytelling (Dave: all good apart from Irish). Ming's muffled/tinny clone is a
+separate verdict. Keep earlier accepted or bounded Nano/Turbo, Gemini/Achernar,
+Qwen/Aiden, Fish S2 Pro/Cillian, Breeze/Cillian, Higgs/Cillian and open
+CosyVoice/F5/TADA work at their recorded boundaries. Do not reopen explicit
+closed rejections just because they are free.
+
+**Pocket:** current official README/catalogue and v4.0.1 API/config were read.
+The pinned public October checkpoint offers **21 English presets**; Peter was
+a comparison control, not the engine's only voice. New **Bill Boerst, Stuart
+Bell, Caro Davy, Alba, George and Mary** auditions use the exact 84-word opening
+paragraph, full main100M model / four steps / temperature0.3 / seed42 / four CPU
+threads. All six unprompted ASR transcripts match all normalized source words
+without substitutions, omissions or insertions. Peter's existing checked take
+is retained as a seventh control. **Dave chose Bill Boerst and Caro Davy; the
+other voices from this batch were not preferred.** Short auditions only. Gain only,
+192k MP3, each fully decoded and checked; no GPU cost. Both model and precomputed
+embeddings are pinned to `a7056f505a4a8ca72d8b5fb1440071d6f1a35739`.
+Voice-Zero sources are CC0; Alba and the VCTK voices use CC BY4.0, with source
+attribution linked in the player. The fresh authenticated HEAD for the custom
+October cloning weights still returns **403 / GatedRepo**; no gate bypass or
+claim that any WAV can be cloned with the public preset-only model.
+[Official runtime](https://github.com/kyutai-labs/pocket-tts/tree/a922b912dfa366975294afb568d815b305acde5d),
+[voice sources/licences](https://huggingface.co/kyutai/tts-voices),
+[gated weights/conditions](https://huggingface.co/kyutai/pocket-tts).
+
+**Free hosted Fish is an additional candidate:** current official API docs list
+`s2.1-pro-free` at **USD0**, same model quality as paid S2.1, subject to fair-use
+limits. The quickstart uses it with `reference_id`; it needs no paid API credit.
+This is **not Drama 3**, no whole-book free allowance has been confirmed, and
+the exact Cillian result is untested. Fish requires permission for hosted voice
+cloning, explicitly including celebrity voices; do not promise hosted Cillian
+acceptance. No Fish key is configured in the local environment/repo. A future
+free audition must explicitly select only this model, have no paid fallback,
+and run word checks locally. Actual API billing units are **UTF-8 bytes**, not
+literal characters: Drama3 launch USD10/million bytes until November12 17:00UTC,
+then USD50/million. Earlier character-count estimates are approximate English
+scenarios, not exact quotes. The consumer website's small free-minute allowance
+is a different product from this free API model.
+[Models](https://docs.fish.audio/developer-guide/models-pricing/models-overview),
+[pricing](https://docs.fish.audio/developer-guide/models-pricing/pricing-and-rate-limits),
+[quickstart](https://docs.fish.audio/developer-guide/getting-started/quickstart),
+[cloning requirements](https://docs.fish.audio/developer-guide/best-practices/voice-cloning).
+
+**Lower-cost Drama3 serving remains unmeasured, not exhausted:** Fish's README
+strongly recommends SGLang-Omni for efficiency. The serving project's cookbook,
+read at main `d9c3e708a613515e189134de119209f443c9ae19` (29 October), supports
+reference cloning and publishes faster H200/concurrency measurements with
+different settings and pre-encoded references. It also lists a community GPTQ
+`fishaudio/drama-3-int4` checkpoint (20.8 GB engine weights versus37.0 GB, not
+total service memory), requiring compute capability≥8.0. At the initial research checkpoint no installation or benchmark had been made;
+the subsequent measured trial is recorded above. No new human listening result
+is claimed.
+Before experimenting, pin its exact runtime/dependencies and checkpoint and
+repeat the same passage/reference/word gate. This is a different serving runtime
+from our measured native Fish3.0.0, so the native USD50–60 estimate is not proof
+of Fish's minimum possible book cost.
+[Fish recommendation](https://github.com/fishaudio/fish-speech/blob/541566932abbaebcb0a40e562a1f846738383f38/README.md),
+[pinned serving cookbook](https://github.com/sgl-project/sglang-omni/blob/d9c3e708a613515e189134de119209f443c9ae19/docs/cookbook/fishaudio_drama3.md).
+
+**Free compute boundaries:** Kaggle's published post retires P100 from September
+15 and retains T4×2, two16GB cards; current per-account remaining quota was not
+checked here. Standard Drama3 requires≥48GB FP8 and has no verified free Kaggle
+route; the int4 kernel's architecture requirement also excludes T4. Older Fish
+S2 Pro's split-T4/Cillian recipe is a separate existing free route. Cheaper paid
+GPU listings do not satisfy zero cash and were researched without provisioning.
+Modal's USD30/month Starter allowance remains an option with checkpoint/pause
+across resets, but a credit counter alone cannot guarantee no overage. Its
+official separate **net-spend limit** can stop chargeable work while allowing
+credit-covered usage. The SDK exposes no setter for that billing control; the
+signed-in Edge route passed its required live-health check, but Modal's page
+is signed out. Dave clarified that he uses Firefox; no sign-in was requested
+again and no billing setting was changed. The screenshot shows USD5.73 credits
+and zero live apps, but does not show the net-spend control.
+
+**CLI follow-up:** local Modal1.5.5 was older than latest stable **1.6.3, released
+October27**. Read the official release notes, downloaded its PyPI wheel and
+verified SHA256 `31e8952c8908740f3fbc666191fec78ff5fadecb7a48a29d40aed90b39531ffe`.
+Installed and tested1.6.3 in `scratch/tts-oct29/modal-cli-1.6.3/`; existing global
+tools/runtime were not upgraded. `billing --help`, `workspace --help`,
+`workspace settings set --help`, `environment update --help` and public billing
+namespace inspection show no supported workspace net-spend setter. New CLI
+authentication works without Firefox: billing summary returns USD0 billed and
+app list is empty. An earlier low-level environment-budget read did not return
+and was cancelled; no value is inferred and no mutation was attempted. The
+net-spend guard was unverified at that point. **Dave then supplied a Firefox
+screenshot showing the persisted Workspace spend limit USD0, Usage limit USD30,
+USD24.40 credit-covered usage and USD0 charges.** Credit-only compute is now
+authorized for the faster Fish/Cillian benchmark; no persistent volumes because
+the dashboard warns their storage charges continue after workloads stop.
+[Official release notes](https://modal.com/docs/sdk/py/releases),
+[exact PyPI release/provenance](https://pypi.org/project/modal/1.6.3/).
+[Kaggle announcement](https://www.kaggle.com/discussions/product-announcements/735239),
+[native GPU requirement](https://speech.fish.audio/install/),
+[Modal net-spend controls](https://modal.com/docs/guide/budgets),
+[current provider GPU listings](https://www.runpod.io/pricing).
+
+New ignored artifact: `evaluations/new-engines/output/october-2026-audition/choices/listen.html`,
+with seven Pocket players, exact text, all21 preset names, licences and a
+14-row retained/closed engine audit. No production defaults/deployment changed.
+
+### 29 October 2026 — Cillian six-paragraph repair and 14.6-minute comparison; word checks pass, listening pending
+
+Dave requested the original six paragraphs reliably in Cillian first, then the
+same continuous 10–15-minute text for Fish and Pocket four-step, every word
+checked. The retained files are now **213.19 s / 458 words** (Fish/Cillian six),
+**875.02 s / 1,845 words** (Fish/Cillian continuous Breakneck ch.1), and
+**636.40 s / the identical 1,845 words** (Pocket/Peter/four steps). The longer
+selection contains 17 complete paragraphs and none of the earlier Irish names.
+These new files have structural evidence, **not yet Dave's listening verdict**.
+
+**Authoritative sources re-read before experimentation:**
+[native inference manual](https://speech.fish.audio/inference/),
+[pinned Fish source](https://github.com/fishaudio/fish-speech/tree/541566932abbaebcb0a40e562a1f846738383f38),
+[exact Drama 3 model revision](https://huggingface.co/fishaudio/drama-3/tree/b2b5ee998034b2975720906c815e7fb0e9f007bd),
+[Modal lifecycle](https://modal.com/docs/guide/lifecycle-functions),
+[Modal billing](https://modal.com/docs/guide/billing),
+[current rates](https://modal.com/pricing).
+The native runtime remains 3.0.0; existing image `im-HLvoYZY8BeBORDU3aYAYjC`,
+BF16 residual/block-FP8 experts, H100/4 cores/64 GiB. No community wrapper or new
+checkpoint was substituted. Drama 3's current Community License boundary and
+model-card metadata inconsistency remain as documented below; see its
+[exact licence](https://huggingface.co/fishaudio/drama-3/blob/b2b5ee998034b2975720906c815e7fb0e9f007bd/LICENSE).
+Pocket remains the pinned v4.0.1 October public preset-only model documented in
+the previous audition: CPU/four threads, main100M, four steps, temperature 0.3,
+seed 42, Peter Yearsley. Its Cillian cloning gate remains unresolved.
+
+**Experiment and bounded conclusion:** a same-text/reference/seed paragraph-six
+diagnostic at temperature 0.3 still collapsed, so lower temperature alone is
+not a fix. Full Cillian reference/transcript, top-p 0.7/top-k 30 and native
+single-chunk requests were retained; source-preserving groups of complete
+sentences (55-word target) were independently gated, with seed 43/44 and
+smaller sentence replacements where needed. Six paragraphs passed first
+(15 retained groups); the longer recording then passed (51 groups). Every
+failed candidate remains on disk. Underlying collapse cause remains open;
+unattended whole-book reliability remains unproven.
+
+**Word checks:** source/audio SHA256 pairs, full-duration/finite/RMS gates,
+unprompted faster-whisper-small at revision
+`536b0662742c02347bc0e980a01041f333bce120`, independent base.en overlapping
+crops, and focused/full medium-model checks for disputed words. All retained
+source positions are covered. Spelling/compound/acronym equivalences are
+explicit; primary apparent insertions/repetitions were reviewed independently.
+Examples: Pocket's Marxist/Uighurs and the allegedly repeated anything/town/it
+are recovered by independent medium transcription; Cillian's allegedly added
+"if" before Sophie disappears in the independent opening crop. Numeric ASR
+"2002" creates an extra "and" through the repository normaliser. No text was
+altered to hide a missing spoken clause. Retained audio is untrimmed, with
+0.18/0.50 s group/paragraph gaps and static gain only; final MP3s decode fully.
+
+**Economics, pricing date 29 October 2026:** retained long Fish synthesis
+431.78 s; all 71 candidate synthesis calls 605.26 s. At USD4.6512 per reserved
+runtime-hour, extrapolated 100,000-word synthesis is USD30.24 retained-only /
+USD42.38 including those candidate calls; neither includes cold starts or
+other billed overhead. A practical current budget is **USD50–60 per
+100,000-word book**, roughly 13 audio-hours at this sample's pace. This is a
+sample extrapolation, not a book benchmark, and misses GBP2/book. Pocket uses
+no cloud compute. Later batches stop their GPU before local ASR. Dave approved
+up to USD2 additional compute for completing these samples; no recurring or
+production GPU permission is implied. All created apps are stopped and the
+final container inventory is empty.
+The final per-app snapshots total **USD1.51150739** across the four October 29
+apps (USD0.75506438 initial; USD0.75644301 continuation). The workspace summary
+still shows USD0 billed / credits applied. These remain metering snapshots,
+not a promise that a future full book will fit the remaining monthly credit.
+
+The account summary at the balance question showed USD23.98 credits applied /
+USD0 billed; the USD30 Starter allowance implied about USD6.02 remaining then,
+subject to metering delay. Reports attribute USD21.67 to Higgs on Oct 6–7,
+USD1.41 to Oct 28 auditions, and initially USD0.76 to the first Oct 29 run.
+Do not treat remaining credits as the per-task cap or an exact immediate bill.
+Hosted Drama 3 remains unauditioned here: the
+[official launch offer](https://beta.fish.audio/blog/fish-audio-drama-3/) still
+states USD10/million characters through November 12, USD50/million list;
+600,000 characters would be USD6 / USD30 before retakes/tax, with matching
+hosted voice quality unverified.
+
+Artifacts: `scratch/tts-oct29/` (payloads, exact runners, rejected/retained WAVs,
+ASR evidence, state and billing snapshots), and ignored deliverable
+`evaluations/new-engines/output/october-2026-audition/reliability/listen.html`.
+The player clearly labels all three NEW files, shows exact words and provides
+paragraph jumps. No production implementation/deployment/default or locked
+S2 Pro recipe changed.
+
+### 29 October 2026 — Longer comparison heard and liked; Cillian short test surprisingly good
+
+Dave listened to the delivered longer player and said **"those voices are good
+too. cillian surpriisngly good."** Record this as a positive voice-quality verdict
+for the Fish/Peter and Pocket four-step six-paragraph readings, and for the exact
+28.75-second Fish/Cillian voice audition. It does not validate the rejected longer
+Cillian attempts, establish sustained narrator identity or approve a whole book.
+
+Recommended next sequence (proposal, not a new render/deployment): first resolve
+Cillian's word fidelity on the existing six paragraphs; then advance the admitted
+routes to the same continuous 10-15-minute chapter passage, measuring missing
+words, joins, narrator drift, retakes and actual compute cost; only after that
+listening gate move to a checkpointed whole-book pilot and app integration.
+Pocket four-step is the free local CPU comparison; Fish is the higher-quality
+cloud candidate. Other October candidates can remain parked at their bounded
+listening verdicts. No new GPU work, production default or service change was
+made while answering the next-step question.
+
+### 28 October 2026 — Six-paragraph mixed-book comparison; Cillian references found and tested
+
+Dave asked for a longer, ordinary passage from Breakneck/Sophie's World, the same
+text for Fish and Pocket four-step, with word-drop checks, plus investigation of
+the saved Cillian voice. Delivered runtime artifacts are in
+`evaluations/new-engines/output/october-2026-audition/long/`; `listen.html` embeds
+the media for offline use. Exact prepared text is visible in the player.
+
+**Text:** 458 words / six paragraphs: the first three prose paragraphs from the
+existing local Breakneck chapter-one fixture, then the three consecutive
+"Did she believe in Fate?" / black-cat / "Superstitious" paragraphs from the
+archived local Sophie's World "Fate" extraction. No invented connecting words;
+book labels and paragraph numbers are not spoken. Existing numeric preparation
+is used equally for both engines. No Irish lexicon keys occur, so the retained
+Pocket substitutions make zero changes and both full inputs are byte-identical.
+Copyrighted source text/audio remain ignored runtime artifacts, not source commits.
+
+**Rendered comparison:** Fish Drama 3 / Peter Yearsley is about 207 s, Pocket
+four-step / Peter about 148 s; both read all six paragraphs. All audio is fully
+decoded; MP3s use static gain only. Retained paragraph waveforms are banked before
+assembly, with 350 ms paragraph gaps and 750 ms at the change of book. The player
+can move both full readings to the same paragraph despite their different pace.
+
+**Word-level evidence:** pinned local `faster-whisper==1.2.1`, CPU/int8/two
+threads, cached `Systran/faster-whisper-small`
+`536b0662742c02347bc0e980a01041f333bce120`, English, beam 5, no source prompt and
+no previous-text conditioning, word timestamps. Every source-word omission and
+all substitutions are retained. Disputed passages receive independent base.en
+18-second/overlapping-window checks and focused crops; matching source positions
+are recorded, not silently rewritten or dismissed by a gross WER threshold.
+Pocket's first/second/fifth paragraph flags were transcription errors: independent
+crops recovered "you strain", the entire Bay Area clause, and "believed".
+Fish/Peter's second paragraph really lost its final 49 words; the seed-43 native
+automatic-chunk replacement has an exact normalized paragraph match. **No missing
+source words remain detected in either delivered full reading.** This is a
+machine completeness result, not a human naturalness or pronunciation verdict.
+
+**Cillian:** both saved WAVs exist, decode and match their reference transcripts.
+Measured today: long reference 24.8 s (older docs say 28 s), clean crop 9.5 s;
+exact hashes are in DECISIONS and `reference-audit.json`. The long transcript's
+"or a music" wording was corrected to the independently recognized "or piece of
+music" for this isolated audition only; the locked S2 Pro fixture/recipe is not
+edited. First Fish/Cillian take's opening paragraph passes word checks (28.7 s),
+and that **short voice audition** is delivered with the original reference for
+listening. The longer full-reference and clean-reference attempts drop substantial
+text or become garbled; these are excluded from the finished full readings, kept
+as rejected evidence. Changing both reference length and chunking does not prove
+which factor caused a failure. No Cillian likeness/accent verdict is inferred.
+
+**Pocket cloning boundary:** the exact cloning-weight URL, authenticated with the
+working local HF token, returned HTTP 403 / GatedRepo. Official `pocket-tts`
+4.0.1 explicitly refuses custom audio prompts when using the public model without
+cloning; the loaded model reports false for that capability. The six-paragraph
+Pocket take therefore uses Peter, not a purported Cillian clone. Gate acceptance
+has not been submitted on Dave's behalf.
+
+**Reproducibility/cost:** same pinned Fish/native model image and Pocket code /
+main-model/public-weight pins as the shorter October auditions. Fish first-pass
+job had a 420-second hard limit; the one repair job a 240-second limit, each H100,
+four CPU cores / 64 GiB, max one container, two-second scale-down. No unbounded
+reroll or new deployment. Both apps have stopped and the final container list is
+empty. Initial per-app metered attribution totals about USD0.60 (billing may lag);
+whole-workspace deltas are not treated as a precise task cash charge. Pocket and
+all ASR checks are local CPU. No production settings changed.
+
+Authoritative docs checked before the run:
+[Fish native inference](https://speech.fish.audio/inference/),
+[exact Fish schema](https://github.com/fishaudio/fish-speech/blob/541566932abbaebcb0a40e562a1f846738383f38/fish_speech/utils/schema.py),
+[Pocket model/access card](https://huggingface.co/kyutai/pocket-tts),
+[Pocket pinned audio-prompt API](https://github.com/kyutai-labs/pocket-tts/blob/a922b912dfa366975294afb568d815b305acde5d/pocket_tts/models/tts_model.py),
+[faster-whisper API](https://github.com/SYSTRAN/faster-whisper#usage),
+[small conversion/card](https://huggingface.co/Systran/faster-whisper-small).
+Code/model licences and restrictions remain those already recorded in the
+October provenance. The October 29 listening verdict above supersedes the
+initial ear-pending status for the delivered samples; longer Cillian reliability
+and chapter/book quality remain open.
+
+### 28 October 2026 — Dave heard the follow-up: Fish repair wins; Pocket four-step names pass
+
+These are Dave's listening verdicts on the exact labelled clips, replacing the
+ear-pending state of the experiment below. No ASR score supplied a quality verdict.
+
+| Exact take | Dave's verdict / boundary |
+| --- | --- |
+| Ming / Peter Yearsley reference | Still bad at Irish; a bit tinny, garbled or artefacty. Numbers and other names OK; not bad overall. |
+| Ming / instruction-guided storytelling | "all good actually", except Irish pronunciation, especially Siobhan. |
+| Fish / original opening + replacement ending | **"outstanding. best yet."** Exact 85.37 s assembly; its retained opening, replacement ending and full output passed completeness checks. Short voice/join pass, not whole-book approval. |
+| Fish / fresh seed 43 | "great"; Dave confirms the telephone sentence is absent. |
+| Fish / three complete paragraphs, seed 42 | "great"; Dave confirms the telephone sentence is present. The independently ASR-confirmed missing first-paragraph quotation remains a separate fault; do not call the entire take complete. |
+| Pocket main / one step and four steps | Nice voice; Irish pronunciation bad, rest good. Both are **local CPU**, not GPU. Four steps measured 38.41 s warm generation for 63.36 s audio on the audition host; load excluded. |
+| Phonon float32 Hugh | Solid voice, everything except Irish good, but less emotive than Fish. |
+| Phonon float32 / temperature 0.45 | Same; bland. No heard delivery benefit from this temperature change. |
+| Kitten Saoirse / contemplative | "meh...its ok", voice disliked, decent overall, no heard emotion. Do not promote the emotion tag or reject every Kitten voice from this result. |
+| Pocket main / four-step pronunciation-spelling names test | **"actually good"** — the strongest heard pronunciation workaround of these pairs. |
+| Ming UK George / pronunciation-spelling names test | "ok"; not the Pocket-quality result. |
+| Remaining name-test arms | Rejected by ear. Do not reuse their spellings as an assumed fix for those engines. |
+
+The bounded CPU full-passage audition carries only the exact Pocket spellings already
+heard (`Siobhán → Shivawn`, `Dún Laoghaire → Doon Leery`,
+`Pádraig Pearse → Pawdrig Peerse`, `Dáil Éireann → Dawl Air-inn`,
+`Taoiseach → Teeshock`, `Portlaoise → Portleesh`) into the full challenging passage,
+with the same main model, Peter voice, four steps, temperature 0.3 and seed 42.
+It leaves numbers, Chinese names and all other narration unchanged. It rendered
+in **52.95 s** on local CPU/four threads, producing **62.80 s** audio; model/voice
+loading is excluded. Full decode and gross ASR completeness pass, including the
+telephone clause. Source/settings, waveform/MP3 hashes and audit are retained as
+`round2/pocket_100m_foursteps_full_names.*`, and the blue **JUST ADDED** card is
+in the player. **Full-passage pronunciation and naturalness await Dave's ear.**
+Passing the short names test does not yet approve full-narration pacing or a production lexicon.
+No further cloud job, application/default change or deployment is part of this step.
+
+### 28 October 2026 — Targeted follow-up: exercise controls and repair the Fish omission
+
+Dave explicitly asked to improve the other engines rather than stop at the first
+comparison. This is a **new audition**, not a production change. Its initial
+ear-pending state is superseded by Dave's later verdicts above. The player and exact per-take inputs/settings are
+retained in `evaluations/new-engines/output/october-2026-audition/refinements.html`;
+the original eight takes remain separately available. All full-passage arms keep
+the original proper-name spelling and prepared numbers. MP3s use static gain only.
+
+- **Phonon 31M / Hugh:** Q8 baseline versus float32 at the same temperature 0.3
+  and seed, then a separate float32 temperature-0.45 arm. These distinguish weight
+  precision from a delivery change. Same pinned runtime/model/catalog as round one.
+- **Pocket 4 / Peter Yearsley:** the original small 18M model versus the main
+  October **100M** model at temperature 0.3, seed 42 and one decoder step; then
+  the main model at four steps. Upstream documents that more sampler steps can
+  improve quality at greater compute cost. The main model's public non-cloning
+  weights are pinned by the official config to
+  `kyutai/pocket-tts-without-voice-cloning` revision
+  `a7056f505a4a8ca72d8b5fb1440071d6f1a35739`, path
+  `languages/english_2026-10/model.safetensors`; the existing Peter preset is used.
+  No gate or custom-voice permission was bypassed.
+- **KittenTTS 2 / Saoirse:** same expressive preset (0.9/0.9/top-k 50), packed
+  lossless weights and best-quality default decoder; the only full-passage input
+  change is its recognised leading `[contemplative]` direction. Upstream calls
+  expression conditioning beta; a direction is not a quality guarantee.
+- **Ming 3:** native TTS cloning from the same Peter Yearsley/Edmund reference
+  used by Fish, plus a separate FREEFORM arm requesting clear, warm British
+  English storytelling, natural pace and restrained emotion. Freeform uses no
+  reference or IP voice, as upstream requires. Both keep CFG 2, sigma 0.25,
+  temperature 0, seed 1895, bf16 and native semantic splitting. Their full-passage
+  gross-omission checks pass; Dave's later clarity/accent verdicts are above.
+  The baseline WAV/192k MP3 have identical 95% energy rolloff (1270.46 Hz) and
+  effectively identical energy above 4 kHz (2.163%/2.165%). This does not measure
+  perceived clarity; it gives no evidence of a large MP3 low-pass defect. A
+  lossless, identically gain-matched control is included for listening.
+- **Name-only tests:** raw versus exact Irish glossary substitutions for Phonon,
+  Pocket, Kitten and Ming, with `Siobhán → Shivawn` as an explicitly unapproved
+  hypothesis. These are short, within-engine same-voice/settings/seed A/Bs. Both
+  payloads are shown. No app lexicon or Chinese-name spelling changed; the older
+  Chatterbox/raw-name decision is not silently reversed. ASR does not judge these
+  pronunciation pairs.
+
+**Fish fault investigation, not a hidden reroll:** changing only the full take's
+seed to 43 still loses "Then the telephone rang" in two ASR views. Three
+independently generated complete paragraphs at seed 42 (`single_chunk=True`,
+`max_new_tokens=0`, official 2048-frame single-chunk default, 0.7/0.7 sampling)
+recover that sentence in paragraph 3, but paragraph 1 loses its quotation. Both
+failed strategies remain labelled in the player. Automatic generation is still
+not production-safe merely because the voice sounds good.
+
+**Bounded repair delivered for listening:** retain the original first two
+paragraphs, cut at **52.4 s inside measured silence** after "last word", and
+append the newly generated complete final paragraph. No speech crossfade, EQ or
+compression. Result **85.37 s**; the retained opening, replacement ending and
+assembled full passage pass the gross completeness check, including explicit
+recognition of "Then the telephone rang". The paragraph join and voice continuity
+were subsequently accepted by Dave ("outstanding. best yet."). This demonstrates a bank/replace-paragraph repair;
+it is not an implemented automatic whole-book QA/retry system.
+
+**ASR discipline:** whole-clip ASR initially skipped the same final-paragraph
+word run in float32 Phonon and four-step Pocket. Independent shifted-window crops
+transcribed the entire flagged run in both, so those flags were cleared with the
+original transcripts/audits retained. Fish's seed-43 telephone omission and the
+single-paragraph first quotation failure remain flagged after independent crops.
+
+**Operations/cost:** reused the completed Modal images; one bounded Ming function
+(480 s, max one container, no retries) and one Fish function (540 s, max one
+container, no generator retries). Both completed and are stopped; container list
+is empty. Initial per-app metered reports total about **USD0.30**, not a final
+cash charge. All CPU work uses four threads per engine; generation is sequential
+within each engine. No service, offered voice, app parameter, book or deployment
+changed.
+
+Official controls read before this experiment (same exact code pins as round one):
+[Phonon Python API](https://github.com/gradium-ai/xn-ptts/blob/e851445158f07061f063e3edff0080f9426c0da2/ptts-pyo3/README.md),
+[Pocket model API](https://github.com/kyutai-labs/pocket-tts/blob/a922b912dfa366975294afb568d815b305acde5d/pocket_tts/models/tts_model.py),
+[Kitten expression](https://github.com/KittenML/KittenTTS/blob/b9517e3050adced306219f8bea5f117d87ecfaa7/docs/voices-and-expression.md),
+[Kitten API](https://github.com/KittenML/KittenTTS/blob/b9517e3050adced306219f8bea5f117d87ecfaa7/docs/api.md),
+[Ming task contract](https://github.com/inclusionAI/Ming-3.0-tts/blob/9332fb9443325d4726ce02cefd4ec1c211df4079/cookbooks/instruction_en.md),
+[Fish inference](https://speech.fish.audio/inference/),
+[Fish request schema](https://github.com/fishaudio/fish-speech/blob/541566932abbaebcb0a40e562a1f846738383f38/fish_speech/utils/schema.py).
+Licences/use restrictions are unchanged from the first-round provenance above
+and landscape entry below; this experiment grants no additional rights.
+
+### 28 October 2026 — Eight challenging-passage auditions delivered — **Fish Drama 3 wins by ear; confirmed missing clause remains a hard fault**
+
+Dave requested samples from all five primary candidates, specifically requiring
+upstream guidance on temperature, tone and chunking. The original 147-word scene
+was prepared to 1081 characters with spoken numbers/currency, an explicit ordinal
+date and clock reading, and original proper-name spelling. The player displays
+that exact prepared wording beside the clips. All eight original WAVs and
+gain-only 192 kbps MP3s decode fully; source hashes, runtime settings, ASR reports
+and a standalone `listen.html` are retained under the ignored runtime directory
+`evaluations/new-engines/output/october-2026-audition/`. No deployment changed.
+
+| Arm | Audio | Measured synthesis call / elapsed | Settings |
+| --- | ---: | ---: | --- |
+| Phonon 31M Hugh / Bryony | 68.72 / 64.96 s | 7.33 / 7.66 s, warm calls | `ptts==0.5.0`, Q8, CPU four threads, temperature 0.3, upstream seed 4242424242424242; official UK presets |
+| KittenTTS 2 Rosie / Saoirse | 81.13 / 85.90 s | 565.59 / 534.15 s, warm calls | `kittenml==0.9.7`, lossless packed weights, CPU four threads, default decoder; stable 0.8/0.8 versus expressive 0.9/0.9 temperature/top-p, seed 42 |
+| Pocket 18M base / reward-tuned, Peter | 61.52 / 61.44 s | 17.05 / 16.94 s, includes load/state | `pocket-tts==4.0.1`, explicit `english_18m_2026-10` / `english_18m_refl_2026-10`, checkpoint temperature 0.3, seed 42 |
+| Ming 3 UK George | 71.40 s | 145.07 s, includes load | Official `IP` mode, CFG 2, sigma 0.25, temperature 0, seed 1895; native semantic splitting; Modal A10G (billing resource confirms fallback from requested L4) |
+| Fish Drama 3 Edmund / Peter reference | 82.52 s | 243.67 s, includes load/warm-up | Official native runtime, H100, BF16 + block-FP8, temperature 0.7/top-p 0.7/top-k 30, seed 42; native automatic chunks |
+
+These timing columns have different boundaries as labelled; they are not a
+controlled speed ranking. In particular, the Kitten reference PyTorch CPU route
+is the documented demo path, not a measurement of its beta C++ implementation.
+GPU images/checkpoint imports were checked on CPU before allocation. All created
+Modal apps are stopped and the final container listing is empty.
+
+**Provenance:** code pins: Phonon v0.5.0 `e851445`; Pocket v4.0.1 `a922b91`;
+Kitten `b9517e3050adced306219f8bea5f117d87ecfaa7`; Ming
+`9332fb9443325d4726ce02cefd4ec1c211df4079`; Fish
+`541566932abbaebcb0a40e562a1f846738383f38`. Exact inspected model/catalog
+snapshots are retained in `models.json`; package freezes and downloaded runtime
+sources remain in `scratch/tts-oct28/`. Native parameter guidance came from
+Phonon's Python binding README/type stubs, Pocket's checkpoint configs, Kitten's
+API/expression docs and checkpoint presets, Ming's task cookbook plus `infer.py`,
+and Fish's native inference guide/schema/model manager. These are separate
+runtime contracts. Fish `chunk_length` is ignored by Drama 3, and SGLang's
+temperature/top-p defaults were not used in the native arm.
+
+**Dave's ear, in order:** the clips heard initially were all bad on names,
+particularly Siobhan, and otherwise "ok", "not bad...not great". Ming then
+sounded muffled, with better handling of some non-Irish names. Fish was
+"standout winner so far" / "outstanding". Do not extend the initial verdict to
+the later Fish arm, or interpret ASR scores as contradicting these judgements.
+
+**Structural fault kept visible:** Fish's ASR flags the missing four-word clause
+"Then the telephone rang", around 1:11-1:15. An independent 69-77 s crop also
+did not transcribe it, and Dave confirmed "The clause is missing or replaced by
+a sound". Fish is the short voice-quality winner, not a completeness or
+full-book pass. No rerolls were substituted to hide this first-take failure.
+The other seven clips have no gross dropped-run/tail flags after splitting
+Whisper's attached `0.75mm` spelling for alignment; original ASR reports remain.
+Their roughly 0.87-0.89 word coverage still includes substantial name mismatches.
+
+**Setup incident:** the current Fish dependency set pulled TensorBoard 2.21,
+whose generated protobuf code needs runtime 6.31.1, while Fish overrides protobuf
+to below 6. This import failed on the CPU image builder. Published
+`tensorboard==2.20.0` removes that version conflict; its wheel was inspected before
+pinning. The import check was moved before the large checkpoint download. No GPU
+was allocated for the failed build. The failed filesystem image could not be used
+as a build parent, so the successful dependency layer was reused; the corrected
+model layer is cached. First-party package/protobuf evidence:
+[TensorBoard release](https://pypi.org/project/tensorboard/2.20.0/),
+[protobuf cross-version guarantee](https://protobuf.dev/support/cross-version-runtime-guarantee/).
+
+**Cloud economics, checked October 28 — measurements versus extrapolations:**
+
+- Fish's native log shows the real request from 07:38:33.786 (seed 42) to
+  07:39:16.433 (final codec-decode start): **42.647 s for 82.524 s audio**, warm
+  RTF about **0.52**. The H100 was reserved with 64 GiB CPU memory / four CPU
+  cores; today's rates total approximately **USD4.65/runtime-hour** (GPU 3.95,
+  memory 0.512, CPU 0.1892). This gives **about USD2.40/audio-hour** as a
+  short-clip warm extrapolation, excluding final decoding, startup, retries, QA,
+  idle and long-context scaling. **Not a measured finished-book price.** A
+  ten-audio-hour scenario is about USD24 before those extras, not a GBP2 book.
+  Older Higgs Modal totals of USD1.91-3.01/audio-hour remain a different,
+  book-measured boundary; this short result does not prove Drama is cheaper.
+- Modal's per-app report currently attributes about **USD0.37** to this cold
+  Drama audition and about **USD0.06** to Ming. The workspace summary increased
+  by about **USD0.68** at the intermediate snapshot, then **USD0.58** at the
+  final check, with **USD0 billed**. These reports can lag/change and are
+  different accounting views; do not equate their
+  difference to a finished-book cost or a guaranteed final cash total.
+  [Modal pricing](https://modal.com/pricing).
+- Fish's official October 13 launch post quotes the hosted **Drama 3 API at
+  USD10/million characters until November 12**, versus **USD50/million list**:
+  600,000 characters would be **USD6 during the offer / USD30 at list**, before
+  directions, retries or tax. This could beat the current self-hosted warm
+  projection for ordinary English, but **the hosted path and matching voice have
+  not been auditioned here**. A limited-time offer is not a permanent cost
+  reduction. [Official launch and pricing](https://beta.fish.audio/blog/fish-audio-drama-3/).
+
+**Hugging Face access check (no credentials displayed):** a working local token
+authenticates successfully, but Phonon 40M config access returns HTTP 403 because
+that account has not been granted the model's gated access. No token was found
+in khpi5's environment or standard Hugging Face token locations. This is not
+evidence that no alternate service-specific secret exists. Pocket's documented
+non-cloning weights/preset route worked; no model gate was bypassed. The current
+Drama 3 card lists no hosted Inference Provider, so a working Hub token alone is
+not a serverless Drama endpoint. Voxtral was not called: no local Mistral API key
+is configured. Ollama speech is the same Phonon family on macOS, not a separate
+Windows/Linux audition. [Drama model/provider status](https://huggingface.co/fishaudio/drama-3),
+[HF inference billing](https://huggingface.co/docs/inference-providers/pricing).
+
+### 28 October 2026 — Landscape refresh — **three CPU audition priorities; research only**
+
+Checked current official READMEs, model cards, releases and runtime docs against
+`DECISIONS.md`, the October `STATUS.md` entries, engine/voice history and the
+actual adapters at local HEAD `69ab077`. **No synthesis, downloads of model
+weights, GPU sessions, dependency upgrades or deployment changes were made.**
+The older baseline and historical findings above are not the latest production
+verdict: the October decisions record Higgs 3 as the preferred new-book Cillian
+path and the completed Armed Struggle delivery. Nothing in this survey reverses
+a listening verdict or changes a default.
+
+**Evidence boundary:** availability and documented capabilities below are checked;
+quality, authentic UK/Irish delivery, Zorin throughput, sustained narrator identity
+and finished-book cost are **unverified for every new model**. Vendor benchmarks
+are not our measurements. Revisions below identify the inspected upstream state;
+no downloaded checkpoint bytes were independently hashed. Where runtime source is
+only inspected on `main`, an immutable runtime pin remains required before an
+experiment. No community wrapper has been installed or promoted as official.
+
+**1. Gradium Phonon — TEST FIRST, free local CPU candidate.**
+
+- October 20 release: `gradium/phonon-31m-en` and `gradium/phonon-40m-en`.
+  The 31M card excludes the audio tokenizer from its count; its Q8 file is
+  64.5 MB, which is a weight-file size, not total RAM. English 31M weights are
+  Apache-2.0; 40M weights are CC BY-NC 4.0 and gated. The runtime is MIT OR
+  Apache-2.0. The separate official voice catalogue explicitly includes UK
+  English presets; this is availability evidence, not accent approval.
+- Official `gradium-ai/xn-ptts` runtime release **v0.5.0**, commit `e851445`
+  (October 27); inspected 31M model snapshot **`92741c5`**. The runtime's
+  documented CPU server has OpenAI-compatible speech/voice endpoints and
+  amd64/arm64 Docker images. Relevant example configuration: language `en`,
+  quantisation `q8`; model and voice catalogue must be pinned independently.
+  The launch material separates the local preset model from API cloning/design.
+- Bounded next test: audition two official UK presets on the hard-text passage,
+  using the documented runtime normalizer, then compare the 31M/40M variants
+  before considering any app adapter. No measured local speed or book verdict yet.
+- First-party: [release announcement](https://gradium.ai/blog/release-phonon-open-weight),
+  [31M card](https://huggingface.co/gradium/phonon-31m-en),
+  [voice catalogue](https://huggingface.co/gradium/phonon-voices),
+  [runtime releases](https://github.com/gradium-ai/xn-ptts/releases),
+  [server documentation](https://github.com/gradium-ai/xn-ptts/blob/main/ptts-openai-server/README.md).
+
+**2. KittenTTS 2 — TEST, materially different from our accepted 0.8 voices.**
+
+- Our adapter pins the `kittentts-0.8.1` wheel and mini-0.8 weights. The new
+  `KittenML/kitten-tts-2` is a 1.7B speech-language model with 115 presets,
+  reference cloning and beta expression controls. Official CPU paths include
+  Python and KittenML's own `kitten-tts-2-cpp` llama.cpp fork; the latter is beta,
+  not a generic upstream llama.cpp compatibility guarantee.
+- Current official package **`kittenml==0.9.7`** (October 27); inspected model
+  snapshot **`c93cb7c271baa51d9ae8204d5277988906f235a2`**. Code is Apache-2.0;
+  weights use the separate **Stellon Labs Community License**, with conditions
+  and attribution requirements, not the legacy ONNX weights' licence.
+- Important defaults/limits: the default lossless packed weights are about 1 GB;
+  the advertised 492 MB `emb4` option quantises embeddings and trades quality.
+  Long text is sentence-chunked automatically: upstream explicitly warns that
+  whole-script single-pass generation can truncate/repeat. Streaming yields raw
+  chunks with rougher joins than the processed `generate` output.
+- Bounded next test: retained Rosie/Jasper presets plus a documented reference
+  clone, using lossless weights and the offline joined API. Compare against our
+  exact accepted 0.8 preview; realtime CPU claims need measurement on Zorin.
+- First-party: [README](https://github.com/KittenML/KittenTTS),
+  [current package/release history](https://pypi.org/project/kittenml/),
+  [model card and licence boundary](https://huggingface.co/KittenML/kitten-tts-2),
+  [maintainer README with runtime/long-text details](https://raw.githubusercontent.com/KittenML/KittenTTS/main/README.md).
+
+**3. Pocket TTS 4 — TEST, parallel audition rather than a blind upgrade.**
+
+- Repo pin: **2.1.0**. Official **v4.0.0** (October 20) adds English models
+  with **18.2M, 6.9M and 1.9M parameters including the decoder**, each with a
+  reward-fine-tuned variant; the 1.9M pair is experimental. **v4.0.1**
+  (`a922b91`, October 21) fixes small-model pronunciation and changes the default
+  English model to `english_2026-10`. A package-only upgrade therefore changes
+  the model behind our no-argument `TTSModel.load_model()` call.
+- MIT code; the official `kyutai/pocket-tts` weights card lists CC-BY-4.0 and
+  access/use conditions. Pin the chosen checkpoint and its terms, not only the
+  package. Documented model selectors include `english_18m_2026-10` and
+  `english_18m_refl_2026-10`; smaller/faster is not a listening result.
+- Bounded next test: Peter Yearsley on the 18M base and reward-tuned versions,
+  against the retained 2.1 result. Keep our accepted sentence packing fixed;
+  assess complete endings, joins and identity before testing a longer passage.
+- First-party: [release notes](https://github.com/kyutai-labs/pocket-tts/releases),
+  [README](https://github.com/kyutai-labs/pocket-tts),
+  [October announcement](https://kyutai.org/blog/2026-10-20-pocket-tts-small/),
+  [weights/terms](https://huggingface.co/kyutai/pocket-tts).
+
+**4. Ming 3.0 TTS — WATCH / bounded GPU audition candidate.**
+
+- October release `inclusionAI/Ming-3.0-tts-0.5B`, inspected snapshot
+  **`7247f4c94a5b2e987404ed28a5cfec41b1a4ca61`**; MIT. Documents cloning,
+  five built-in English voices, voice design, delivery controls and seven
+  languages. The separate model called `tiny` is **7.9B total / 1.3B active**,
+  not a smaller CPU model.
+- The official 0.5B path was tested upstream on H800/H20 with CUDA 12.4;
+  flash-attn is optional with SDPA fallback. Text normalization uses FST grammars
+  (`pynini==2.1.6`) and has an explicit bypass. Modes impose different input and
+  control combinations; do not transfer `tiny` defaults to 0.5B. Code inspected
+  on `main`; exact runtime pin and small-GPU fit remain open.
+- Interesting for names/numbers and expression, but neither model size nor
+  vendor pronunciation benchmarks establish affordable book rendering or Irish
+  quality. Next test would be a capacity check plus one short native-voice arm
+  on explicitly selected existing/free GPU capacity, not a production render.
+- First-party: [model card](https://huggingface.co/inclusionAI/Ming-3.0-tts-0.5B),
+  [runtime and task cookbook](https://github.com/inclusionAI/Ming-3.0-tts).
+
+**5. Fish Drama 3 — WATCH, substantial long-form feature change but heavy.**
+
+- `fishaudio/drama-3`, inspected snapshot **`b2b5ee9`**: 35B total / 3B active
+  MoE, up to 16 speakers, automatic long-text chunking and continuation/editing.
+  This is a different checkpoint from our locked S2 Pro recipe.
+- The model-linked SGLang-Omni cookbook documents **37.0 GB weight memory**,
+  or **20.8 GB** for its linked INT4 path, before other runtime needs. Published
+  serving measurements are H200-based. INT4 weight size does not prove a fit on
+  a 24 GB L4. Code inspected on current docs/main, not installed or pinned here.
+  Cookbook defaults are temperature 1.0 / top_p 0.9, with **no main-token top_k
+  cap**; its performance-table top_k=30 is not the documented serving default.
+- **Upstream licence inconsistency:** the card metadata says research licence,
+  but its licence section and actual LICENSE say Fish Audio Community License
+  v1.0 (October 13). Record that discrepancy rather than calling it Apache or
+  unrestricted commercial software. S2 Pro is still separately research-licensed.
+  No cheap whole-book route or listening verdict established.
+- First-party: [card](https://huggingface.co/fishaudio/drama-3),
+  [actual licence](https://huggingface.co/fishaudio/drama-3/blob/main/LICENSE),
+  [maintainer runtime cookbook](https://sgl-project.github.io/sglang-omni/cookbook/fishaudio_drama3.html),
+  [Fish documentation](https://speech.fish.audio/).
+
+**Other changes / filters (official sources checked October 28):**
+
+- **Voxtral TTS 3:** October 20 API release, `voxtral-mini-tts-3`, with
+  pronunciation controls. Official launch pricing is **USD13/1M characters**
+  (checked 2026-10-28), so 600,000 characters cost **USD7.80 before retries**.
+  This is a paid API reference point, not an established route within our
+  GBP2/book ceiling. Do not confuse it with downloadable March
+  `Voxtral-4B-TTS-2603` weights. [Launch/pricing](https://mistral.ai/news/voxtral-3/),
+  [voice-agent pronunciation contract](https://docs.mistral.ai/studio/audio/voice-agents/configuration).
+- **Ollama speech:** official October 24 launch includes Phonon and an
+  OpenAI-compatible speech API, but **macOS only** today; Linux/Windows are
+  described as coming soon. This does not make the existing Zorin Ollama a
+  supported TTS backend. Gradium's own CPU runtime is a separate available path.
+  [Official announcement](https://registry.ollama.com/blog/speech-models).
+- **Supertonic:** maintainer archive says development/support ended, repo
+  archived September 9, Voice Builder ended August 31. Older watch entries
+  listing it as a promising next integration omit that maintenance change.
+  The archived code/weights retain their respective licences; archive status
+  is a maintenance fact, not a quality rejection.
+  [Official archive](https://github.com/supertone-oss-archive/supertonic).
+- **Existing leaders:** Qwen's official README still presents the 0.6B/1.7B
+  Qwen3 series; Hume's TADA update section still lists its March optimizations.
+  Those pages did not establish a new October model that changes our verdicts.
+  This is a scoped documentation check, not proof that no upstream activity
+  exists. [Qwen](https://github.com/QwenLM/Qwen3-TTS),
+  [TADA](https://github.com/HumeAI/tada).
+
+**Suggested next work, not executed:** short CPU auditions in order Phonon,
+KittenTTS 2, Pocket 4; only a heard short-pass winner earns the ten-minute and
+full-chapter gates. Keep the existing default and production recipes while
+these candidates are unverified. New voice IDs must still satisfy cached,
+playable preview requirements before being offered.
 
 ### 06 October 2026 - Colab lane VMs now last ~1 hour - **platform change; render design adapted**
 - 3 of 3 lane VMs created through `google-colab-cli` were pruned by Colab 60-61 min after creation (history events `session_terminated reason=pruned`; the keep-alive RPC still answered 200). In September the same setup ran 24 h. No vendor notice found; the CLI's bundled docs still describe only a 24 h cap. Consequence: chunk checkpointing + automatic VM relaunch (OPERATIONS runbook). Re-check if Colab changes policy; if VMs live long again the checkpoints are harmless overhead.
