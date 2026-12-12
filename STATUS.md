@@ -1,5 +1,27 @@
 # Project Status & Remaining Tasks
 
+## 12 December 2026 — Book Finder can require a dedicated client identity
+
+`BOOK_FINDER_MTLS_REQUIRED=1` requires HTTPS, explicit server trust, and the
+Book Finder certificate/key pair. It defaults off. A mismatched keypair fails
+in the TLS stack, and protected requests reject redirects.
+
+In a disposable loopback-only copy of the Zorin webapp image at `5636a903`,
+the actual search client with the updated TLS module authenticated using a
+synthetic client certificate. OpenSSL 3.5.9 accepted two requests from that
+identity under a TLS 1.3, `X25519MLKEM768`-only test policy and denied an
+`X25519`-only control. Missing trust, absent or incomplete identity, a
+mismatched key, an untrusted client, an untrusted server and direct HTTP failed.
+The redirected origin received zero requests. These are synthetic certificates
+and a test endpoint. The production Book Finder route and deployment are
+unchanged. Cutover still requires a managed EPUB identity and an HTTPS service
+that exposes EPUB's full Book Finder API.
+
+The opt-in Compose override adds a read-only webapp mount at
+`/run/bookfinder-tls` from `${STACK_PATH}/.secrets/bookfinder-tls` and removes
+Book Finder environment entries from the worker. The worker still uses the
+shared Docker API proxy for render orchestration.
+
 ## 12 December 2026 — Outbound client TLS deployed with enforcement off
 
 The Book Finder proxy/download clients, native Ollama `/v1` callers, direct URL

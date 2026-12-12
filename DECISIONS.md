@@ -13,15 +13,21 @@ provisioned identities and verified API compatibility. This repository does
 not change any live service route or credential. Certificate material belongs
 in the host's restricted `.secrets/tls` directory and is mounted read-only.
 
+`BOOK_FINDER_MTLS_REQUIRED=1` requires the Book Finder-specific certificate
+and key pair, explicit server trust, and HTTPS. Issue a distinct EPUB Book
+Finder client identity for any cutover. Infra's VM 104 identity and restricted
+`/acquire` listener serve a different client and API.
+
 Authority: [Requests TLS verification and client certificate documentation](https://requests.readthedocs.io/en/latest/user/advanced/#ssl-cert-verification)
 and [Ollama OpenAI compatibility](https://docs.ollama.com/api/openai-compatibility),
 checked 12 December 2026. Ollama's local server documents an OpenAI-compatible
 `/v1/chat/completions` route; Requests supports explicit CA verification and
 client certificate/key files. For the installed Requests version, see its
 [2.33.0 source documentation](https://github.com/psf/requests/blob/v2.33.0/docs/user/advanced.rst).
-Its client certificate support requires an unencrypted key file. This change
-proves certificate identity checks only; it does not prove or enforce a
-post-quantum key-exchange group in the production Python/OpenSSL runtime.
+Its client certificate support requires an unencrypted key file. The
+[OpenSSL 3.5 group policy](https://docs.openssl.org/3.5/man3/SSL_CONF_cmd/)
+supports hybrid group enforcement at the endpoint. The isolated test uses
+that policy. The Book Finder switch enforces certificate configuration.
 
 ## 28 November 2026 — Retire the Baby Mynah Cape Town audiobook candidate
 

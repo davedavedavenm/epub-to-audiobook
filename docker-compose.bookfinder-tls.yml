@@ -1,0 +1,17 @@
+# Opt in with COMPOSE_FILE=docker-compose.yml:docker-compose.bookfinder-tls.yml.
+services:
+  webapp:
+    environment:
+      BOOK_FINDER_URL: ${BOOK_FINDER_URL:?Set BOOK_FINDER_URL to the protected Book Finder endpoint}
+      BOOK_FINDER_TLS_REQUIRED: "1"
+      BOOK_FINDER_MTLS_REQUIRED: "1"
+      BOOK_FINDER_TLS_CA_BUNDLE: /run/bookfinder-tls/ca.pem
+      BOOK_FINDER_TLS_CLIENT_CERT: /run/bookfinder-tls/client.pem
+      BOOK_FINDER_TLS_CLIENT_KEY: /run/bookfinder-tls/client.key
+    volumes:
+      - type: bind
+        source: ${STACK_PATH:-/opt/epub-to-audiobook}/.secrets/bookfinder-tls
+        target: /run/bookfinder-tls
+        read_only: true
+        bind:
+          create_host_path: false

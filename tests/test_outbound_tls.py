@@ -13,6 +13,7 @@ import subprocess
 import threading
 from unittest.mock import Mock
 from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import requests
@@ -27,7 +28,9 @@ from outbound_tls import (  # noqa: E402
 import convert_book  # noqa: E402
 
 
-def _make_test_certificates(directory: Path):
+def _make_test_certificates(directory: Path, *, for_client=False):
+    name = "synthetic-epub-client" if for_client else "localhost"
+    purpose = "clientAuth" if for_client else "serverAuth"
     try:
         from cryptography import x509
         from cryptography.hazmat.primitives import hashes, serialization
@@ -44,11 +47,11 @@ def _make_test_certificates(directory: Path):
         csr = directory / "server.csr"
         extensions = directory / "server.ext"
         extensions.write_text(
-            "subjectAltName=DNS:localhost\n"
+            f"subjectAltName=DNS:{name}\n"
             "subjectKeyIdentifier=hash\n"
             "authorityKeyIdentifier=keyid,issuer\n"
             "keyUsage=digitalSignature,keyEncipherment\n"
-            "extendedKeyUsage=serverAuth\n",
+            f"extendedKeyUsage={purpose}\n",
             encoding="ascii",
         )
         commands = [
@@ -58,7 +61,7 @@ def _make_test_certificates(directory: Path):
              "-addext", "keyUsage=critical,keyCertSign,cRLSign",
              "-addext", "subjectKeyIdentifier=hash"],
             [openssl, "req", "-newkey", "rsa:2048", "-nodes", "-keyout", str(server_key),
-             "-out", str(csr), "-subj", "/CN=localhost"],
+             "-out", str(csr), "-subj", f"/CN={name}"],
             [openssl, "x509", "-req", "-in", str(csr), "-CA", str(ca_path), "-CAkey", str(ca_key),
              "-CAcreateserial", "-out", str(server_path), "-days", "1", "-extfile", str(extensions)],
         ]
@@ -89,16 +92,18 @@ def _make_test_certificates(directory: Path):
     server_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     server_cert = (
         x509.CertificateBuilder()
-        .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")]))
+        .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)]))
         .issuer_name(ca_name)
         .public_key(server_key.public_key())
         .serial_number(x509.random_serial_number())
         .not_valid_before(now - timedelta(minutes=1))
         .not_valid_after(now + timedelta(days=1))
-        .add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost")]), critical=False)
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]), critical=False)
         .add_extension(x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(
             x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key())), critical=False)
-        .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+        .add_extension(x509.ExtendedKeyUsage([
+            ExtendedKeyUsageOID.CLIENT_AUTH if for_client else ExtendedKeyUsageOID.SERVER_AUTH
+        ]), critical=False)
         .sign(ca_key, hashes.SHA256())
     )
     ca_path = directory / "test-ca.pem"
@@ -165,6 +170,110 @@ def local_tls_origin(tmp_path):
 def _set_protected_mode(monkeypatch, ca_bundle):
     monkeypatch.setenv("BOOK_FINDER_TLS_REQUIRED", "1")
     monkeypatch.setenv("BOOK_FINDER_TLS_CA_BUNDLE", str(ca_bundle))
+
+
+class _BookFinderMTLSHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        path = urlsplit(self.path)
+        query = parse_qs(path.query).get("q", [""])[0]
+        peer = dict(item[0] for item in self.connection.getpeercert()["subject"])
+        self.server.seen.append((path.path, peer["commonName"], self.connection.version()))
+        if query == "redirect":
+            self.send_response(302)
+            self.send_header("Location", self.server.redirect_target)
+            self.end_headers()
+            return
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b'{"results":[{"title":"synthetic"}]}')
+
+    def log_message(self, *_args):
+        pass
+
+
+@pytest.fixture
+def book_finder_mtls_origin(tmp_path):
+    certificates = []
+    for name in ("server", "client", "untrusted"):
+        directory = tmp_path / name
+        directory.mkdir()
+        certificates.append(_make_test_certificates(directory, for_client=name != "server"))
+    server_ca, server_cert, server_key = certificates[0]
+    client_ca, client_cert, client_key = certificates[1]
+    _, wrong_cert, wrong_key = certificates[2]
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(server_cert, server_key)
+    context.load_verify_locations(cafile=str(client_ca))
+    context.verify_mode = ssl.CERT_REQUIRED
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _BookFinderMTLSHandler)
+    with server, http.server.ThreadingHTTPServer(("127.0.0.1", 0), _BookFinderMTLSHandler) as trap:
+        server.socket = context.wrap_socket(server.socket, server_side=True)
+        trap.socket = context.wrap_socket(trap.socket, server_side=True)
+        server.seen, trap.seen = [], []
+        server.redirect_target = f"https://localhost:{trap.server_port}/trap"
+        threads = [threading.Thread(target=s.serve_forever, daemon=True) for s in (server, trap)]
+        for thread in threads:
+            thread.start()
+        try:
+            yield server, trap, server_ca, client_cert, client_key, wrong_cert, wrong_key
+        finally:
+            server.shutdown()
+            trap.shutdown()
+            for thread in threads:
+                thread.join(timeout=3)
+
+
+def test_book_finder_mtls(book_finder_mtls_origin, monkeypatch):
+    import openbooks_client
+
+    server, trap, server_ca, cert, key, wrong_cert, wrong_key = book_finder_mtls_origin
+    url = f"https://localhost:{server.server_port}"
+    monkeypatch.setattr(openbooks_client, "BOOK_FINDER_URL", url)
+    monkeypatch.setenv("BOOK_FINDER_TLS_REQUIRED", "0")
+    monkeypatch.setenv("BOOK_FINDER_MTLS_REQUIRED", "1")
+    for name in ("CA_BUNDLE", "CLIENT_CERT", "CLIENT_KEY"):
+        monkeypatch.delenv(f"BOOK_FINDER_TLS_{name}", raising=False)
+    with pytest.raises(ProtectedTLSConfigurationError, match="requires an https"):
+        request_kwargs("BOOK_FINDER", url.replace("https:", "http:"))
+    with pytest.raises(ProtectedTLSConfigurationError, match="CA_BUNDLE is required"):
+        openbooks_client.search_books("missing-trust", timeout=2)
+
+    monkeypatch.setenv("BOOK_FINDER_TLS_CA_BUNDLE", str(server_ca))
+    with pytest.raises(ProtectedTLSConfigurationError, match="requires a client certificate and key"):
+        openbooks_client.search_books("missing-identity", timeout=2)
+    with monkeypatch.context() as optional_identity:
+        optional_identity.setenv("BOOK_FINDER_MTLS_REQUIRED", "0")
+        # A rejected client certificate can surface as a TLS alert or a
+        # connection reset, depending on OpenSSL and the HTTP client's version.
+        with pytest.raises(requests.exceptions.ConnectionError):
+            openbooks_client.search_books("certificate-required-by-server", timeout=2)
+    monkeypatch.setenv("BOOK_FINDER_TLS_CLIENT_CERT", str(cert))
+    with pytest.raises(ProtectedTLSConfigurationError, match="configured together"):
+        openbooks_client.search_books("half-pair", timeout=2)
+    monkeypatch.setenv("BOOK_FINDER_TLS_CLIENT_KEY", str(wrong_key))
+    with pytest.raises(requests.exceptions.SSLError):
+        openbooks_client.search_books("mismatched-key", timeout=2)
+    monkeypatch.setenv("BOOK_FINDER_TLS_CLIENT_CERT", str(wrong_cert))
+    with pytest.raises(requests.exceptions.ConnectionError):
+        openbooks_client.search_books("untrusted-client", timeout=2)
+    monkeypatch.setenv("BOOK_FINDER_TLS_CLIENT_CERT", str(cert))
+    monkeypatch.setenv("BOOK_FINDER_TLS_CLIENT_KEY", str(key))
+    monkeypatch.setenv("BOOK_FINDER_TLS_CA_BUNDLE", requests.certs.where())
+    with pytest.raises(requests.exceptions.SSLError):
+        openbooks_client.search_books("untrusted-server", timeout=2)
+    monkeypatch.setenv("BOOK_FINDER_TLS_CA_BUNDLE", str(server_ca))
+    assert not any("cert" in request_kwargs(service, url) for service in (
+        "BOOK_DOWNLOAD", "OLLAMA", "LLM", "TTS"
+    ))
+    assert openbooks_client.search_books("trusted", timeout=2) == [{"title": "synthetic"}]
+    with pytest.raises(ProtectedTLSConfigurationError, match="returned a redirect"):
+        openbooks_client.search_books("redirect", timeout=2)
+    assert [(path, peer) for path, peer, _ in server.seen] == [
+        ("/api/bookfinder/search", "synthetic-epub-client"),
+        ("/api/bookfinder/search", "synthetic-epub-client"),
+    ]
+    assert trap.seen == []
 
 
 def test_protected_tls_accepts_test_identity_and_legacy_mode_rolls_back(local_tls_origin, monkeypatch):

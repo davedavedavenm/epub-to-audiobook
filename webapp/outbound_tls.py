@@ -15,21 +15,27 @@ class ProtectedTLSConfigurationError(ValueError):
     """The caller selected protected TLS without a complete safe config."""
 
 
+def _enabled(name: str) -> bool:
+    flag = os.getenv(name, "0").strip().lower()
+    if flag in {"1", "true", "yes", "on"}:
+        return True
+    if flag in {"", "0", "false", "no", "off"}:
+        return False
+    raise ProtectedTLSConfigurationError(f"{name} must be a boolean value")
+
+
+def _mutual_tls_required(prefix: str) -> bool:
+    return prefix == "BOOK_FINDER" and _enabled("BOOK_FINDER_MTLS_REQUIRED")
+
+
 def protected_mode_enabled(service: str) -> bool:
     """Whether any protected-mode switch or trust identity was configured."""
     prefix = service.upper()
-    flag = os.getenv(f"{prefix}_TLS_REQUIRED", "0").strip().lower()
-    if flag in {"1", "true", "yes", "on"}:
-        required = True
-    elif flag in {"", "0", "false", "no", "off"}:
-        required = False
-    else:
-        raise ProtectedTLSConfigurationError(
-            f"{prefix}_TLS_REQUIRED must be a boolean value"
-        )
+    required = _enabled(f"{prefix}_TLS_REQUIRED")
+    mutual_required = _mutual_tls_required(prefix)
     configured = any(os.getenv(f"{prefix}_TLS_{field}", "").strip()
                      for field in ("CA_BUNDLE", "CLIENT_CERT", "CLIENT_KEY"))
-    return required or configured
+    return required or mutual_required or configured
 
 
 def request_kwargs(service: str, url: str) -> dict:
@@ -62,6 +68,10 @@ def request_kwargs(service: str, url: str) -> dict:
     if bool(client_cert) != bool(client_key):
         raise ProtectedTLSConfigurationError(
             f"{prefix} TLS client certificate and key must be configured together"
+        )
+    if _mutual_tls_required(prefix) and not client_cert:
+        raise ProtectedTLSConfigurationError(
+            f"{prefix}_MTLS_REQUIRED requires a client certificate and key"
         )
 
     # Do not let Requests follow a protected endpoint's redirect to a different

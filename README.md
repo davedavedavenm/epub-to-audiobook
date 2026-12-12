@@ -360,9 +360,22 @@ The optional identity settings are `*_TLS_CLIENT_CERT` and
 over HTTP. Keep the flags off until the service identity and API contract are
 proven. Existing HTTP routes remain in place while disabled.
 
-Requests requires its client private key file to be unencrypted. This TLS
-configuration verifies service identity; it does not enforce or prove a
-post-quantum key-exchange group in the production Python/OpenSSL runtime.
+For the dedicated Book Finder listener, set `BOOK_FINDER_URL` to the managed
+HTTPS origin. On the Linux deployment select
+`COMPOSE_FILE=docker-compose.yml:docker-compose.bookfinder-tls.yml`.
+Before applying the override, put the server trust in `ca.pem` and the
+dedicated EPUB client identity in `client.pem` and `client.key` under
+`${STACK_PATH}/.secrets/bookfinder-tls`. The override requires that directory
+to exist and mounts it read-only at `/run/bookfinder-tls` in the webapp only.
+Keep it outside the shared `TLS_MATERIAL_DIR` and grant the app's runtime user
+read access to the unencrypted private key. The override sets
+`BOOK_FINDER_MTLS_REQUIRED=1`, which refuses to send requests without the
+certificate/key pair and explicit server trust. The worker receives no Book
+Finder environment entries or direct mount. Both services still have access
+to the existing Docker API proxy for render orchestration.
+
+To require hybrid key exchange, configure the endpoint to enforce the
+intended TLS group and verify it with this client runtime.
 
 The supported HTTP call paths include Book Finder search/grab/download, direct
 URL EPUB acquisition by `scripts/convert_book.py` (prefix `BOOK_DOWNLOAD`),
