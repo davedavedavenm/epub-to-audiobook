@@ -35,6 +35,7 @@ import guard
 
 from flask import Flask, render_template, request, jsonify, send_file, Response, url_for, make_response
 import requests
+from outbound_tls import reject_protected_redirect, request_kwargs as outbound_tls_kwargs
 
 # Telegram notification settings
 TELEGRAM_BOT_TOKEN = os.environ.get('TELEGRAM_BOT_TOKEN', '')
@@ -2015,7 +2016,10 @@ def wait_for_kokoro(timeout: int = 300, label: str = '') -> bool:
     while _time.time() < deadline:
         attempt += 1
         try:
-            resp = requests.get(f"{KOKORO_URL}/audio/voices", timeout=8)
+            endpoint = f"{KOKORO_URL}/audio/voices"
+            resp = requests.get(endpoint, timeout=8,
+                                **outbound_tls_kwargs('TTS', endpoint))
+            reject_protected_redirect(resp, 'TTS')
             if resp.status_code == 200:
                 app.logger.info(f"{prefix}Kokoro healthy after {attempt * 10}s")
                 return True
@@ -2751,8 +2755,10 @@ def get_voice_preview(voice_id: str) -> Path:
                     "input": ptext,
                     "voice": voice_id
                 },
-                timeout=60
+                timeout=60,
+                **outbound_tls_kwargs('TTS', f"{proxy_base}/j/preview/v1/audio/speech")
             )
+            reject_protected_redirect(response, 'TTS')
             response.raise_for_status()
             with open(preview_path, 'wb') as f:
                 f.write(response.content)
@@ -2766,7 +2772,9 @@ def get_voice_preview(voice_id: str) -> Path:
                 json={'model': 'deepgram', 'input': ptext, 'voice': voice_id,
                       'response_format': 'mp3'},
                 timeout=int(os.environ.get('PREVIEW_TIMEOUT', '600')),
+                **outbound_tls_kwargs('TTS', f"{proxy_base}/j/preview/v1/audio/speech"),
             )
+            reject_protected_redirect(response, 'TTS')
             response.raise_for_status()
             preview_path.write_bytes(response.content)
         elif engine == 'inworld':
@@ -2780,8 +2788,10 @@ def get_voice_preview(voice_id: str) -> Path:
                     "input": ptext,
                     "voice": f"inworld_{inworld_voice_id}"
                 },
-                timeout=60
+                timeout=60,
+                **outbound_tls_kwargs('TTS', f"{proxy_base}/j/preview/v1/audio/speech")
             )
+            reject_protected_redirect(response, 'TTS')
             response.raise_for_status()
             with open(preview_path, 'wb') as f:
                 f.write(response.content)
@@ -2813,7 +2823,9 @@ def get_voice_preview(voice_id: str) -> Path:
                     "speed": 1.0,
                 },
                 timeout=int(os.environ.get('PREVIEW_TIMEOUT', '600')),
+                **outbound_tls_kwargs('TTS', f"{GEMINI_TTS_URL}/audio/speech"),
             )
+            reject_protected_redirect(response, 'TTS')
             response.raise_for_status()
             proc = subprocess.run(
                 ['ffmpeg', '-v', 'error', '-i', 'pipe:0', '-f', 'mp3',
@@ -2854,8 +2866,10 @@ def get_voice_preview(voice_id: str) -> Path:
                     "response_format": "mp3"
                 },
                 timeout=max(900 if engine == 'cpu_narrators' or engine in BOOK_CPU_URLS else 0,
-                            int(os.environ.get('PREVIEW_TIMEOUT', '600')))
+                            int(os.environ.get('PREVIEW_TIMEOUT', '600'))),
+                **outbound_tls_kwargs('TTS', f"{_url}/audio/speech")
             )
+            reject_protected_redirect(response, 'TTS')
             response.raise_for_status()
             with open(preview_path, 'wb') as f:
                 f.write(response.content)
@@ -2869,8 +2883,10 @@ def get_voice_preview(voice_id: str) -> Path:
                     "voice": voice_id,
                     "response_format": "mp3"
                 },
-                timeout=60
+                timeout=60,
+                **outbound_tls_kwargs('TTS', f"{KOKORO_URL}/audio/speech")
             )
+            reject_protected_redirect(response, 'TTS')
             response.raise_for_status()
             with open(preview_path, 'wb') as f:
                 f.write(response.content)
@@ -5170,14 +5186,18 @@ def check_engines_health(max_age=20):
     out = {'audition': False}
     for eng, url in probes.items():
         try:
-            r = requests.get(url, timeout=3)
+            r = requests.get(url, timeout=3, **outbound_tls_kwargs('TTS', url))
+            reject_protected_redirect(r, 'TTS')
             out[eng] = r.status_code == 200
         except Exception:
             out[eng] = False
     # proxy-backed engines: up if the proxy answers at all
     proxy = os.environ.get('TTS_PROXY_URL', '') or 'http://tts-proxy:8882'
     try:
-        requests.get(f"{proxy.rstrip('/')}/healthz", timeout=3)
+        endpoint = f"{proxy.rstrip('/')}/healthz"
+        response = requests.get(endpoint, timeout=3,
+                                 **outbound_tls_kwargs('TTS', endpoint))
+        reject_protected_redirect(response, 'TTS')
         proxy_up = True
     except Exception:
         proxy_up = False
@@ -5316,7 +5336,8 @@ def _render_zonos3_reference_preview(voice_id: str, endpoint: str) -> bool:
     prepared = _preview_text_for('zonos3')
     rendered = requests.post(f'{endpoint}/audio/speech', json={
         'model': 'tts-1', 'voice': voice_id, 'input': prepared, 'response_format': 'mp3',
-    }, timeout=(5, 395))
+    }, timeout=(5, 395), **outbound_tls_kwargs('TTS', f'{endpoint}/audio/speech'))
+    reject_protected_redirect(rendered, 'TTS')
     rendered.raise_for_status()
     with tempfile.TemporaryDirectory(dir=PREVIEWS_DIR) as staging:
         preview = Path(staging) / f'{voice_id}.mp3'
@@ -5341,7 +5362,9 @@ def _prepare_zonos3_reference(name: str, audio: bytes):
     created_embedding = None
     try:
         enrol = requests.post(f'{endpoint}/voices/enroll', data=audio,
-                              headers={'Content-Type': 'audio/wav'}, timeout=(5, 100))
+                              headers={'Content-Type': 'audio/wav'}, timeout=(5, 100),
+                              **outbound_tls_kwargs('TTS', f'{endpoint}/voices/enroll'))
+        reject_protected_redirect(enrol, 'TTS')
         enrol.raise_for_status()
         embedding = enrol.content
         if not embedding.startswith(b'\x93NUMPY') or len(embedding) > 2048:
@@ -5398,7 +5421,11 @@ def _request_zonos3_upload(name: str, stream):
         if not 12 <= len(audio) <= ZONOS3_MAX_REFERENCE_BYTES or audio[:4] != b'RIFF' or audio[8:12] != b'WAVE':
             return jsonify({'error': 'Upload a PCM WAV under 12 MiB'}), 400
         try:
-            requests.get(f"{BOOK_CPU_URLS['zonos3']}/audio/voices", timeout=(2, 3)).raise_for_status()
+            health_url = f"{BOOK_CPU_URLS['zonos3']}/audio/voices"
+            health = requests.get(health_url, timeout=(2, 3),
+                                  **outbound_tls_kwargs('TTS', health_url))
+            reject_protected_redirect(health, 'TTS')
+            health.raise_for_status()
         except requests.RequestException:
             return jsonify({'error': 'The local ZONOS3 service is offline or starting. Retry when it is ready.'}), 503
         _zonos3_upload_state.clear()
@@ -6424,9 +6451,16 @@ def test_llm_connection():
         if not base_url: return jsonify({'error': 'Missing Base URL'}), 400
 
         # Test by requesting models list
-        resp = requests.get(f"{base_url.rstrip('/')}/models",
+        endpoint = f"{base_url.rstrip('/')}/models"
+        ollama_base = get_setting('OLLAMA_URL') or os.environ.get('OLLAMA_URL', '')
+        tls_service = 'OLLAMA' if (
+            api_key == 'ollama' or
+            (ollama_base and base_url.rstrip('/') == ollama_base.rstrip('/'))
+        ) else 'LLM'
+        resp = requests.get(endpoint,
                             headers={'Authorization': f'Bearer {api_key}'},
-                            timeout=10)
+                            timeout=10, **outbound_tls_kwargs(tls_service, endpoint))
+        reject_protected_redirect(resp, tls_service)
 
         try:
             resp_json = resp.json()
@@ -6563,7 +6597,10 @@ def health_check():
     checks['kokoro'] = 'degraded'
     for _ in range(max(1, HEALTH_KOKORO_RETRIES)):
         try:
-            resp = requests.get(f"{KOKORO_URL}/audio/voices", timeout=HEALTH_KOKORO_TIMEOUT)
+            endpoint = f"{KOKORO_URL}/audio/voices"
+            resp = requests.get(endpoint, timeout=HEALTH_KOKORO_TIMEOUT,
+                                **outbound_tls_kwargs('TTS', endpoint))
+            reject_protected_redirect(resp, 'TTS')
             if resp.status_code == 200:
                 checks['kokoro'] = 'ok'
                 kokoro_error = None
@@ -7307,7 +7344,10 @@ def _handle_book_callback(cb: dict[str, Any], allowed_chat: str) -> tuple[dict[s
             payload['author'] = author
         _tg_api('answerCallbackQuery', {'callback_query_id': cb_id, 'text': 'Queuing audiobook…'})
         try:
-            r = requests.post(f"{base}/want-audio", json=payload, timeout=15)
+            endpoint = f"{base}/want-audio"
+            r = requests.post(endpoint, json=payload, timeout=15,
+                              **outbound_tls_kwargs('BOOK_FINDER', endpoint))
+            reject_protected_redirect(r, 'BOOK_FINDER')
             status_txt = (
                 f"🎙 <b>Audiobook request submitted:</b> {html.escape(title)}"
                 if r.ok
@@ -7389,7 +7429,10 @@ def _handle_book_command(chat_id: Any, text: str) -> dict[str, Any]:
     if cmd == '/wanted':
         rows = []
         try:
-            r = requests.get(f"{base}/gaps", timeout=10)
+            endpoint = f"{base}/gaps"
+            r = requests.get(endpoint, timeout=10,
+                             **outbound_tls_kwargs('BOOK_FINDER', endpoint))
+            reject_protected_redirect(r, 'BOOK_FINDER')
             if r.ok:
                 data = r.json()
                 rows = data if isinstance(data, list) else (data.get('missing') or data.get('gaps') or [])
@@ -7399,7 +7442,10 @@ def _handle_book_command(chat_id: Any, text: str) -> dict[str, Any]:
         if not rows:
             header = '<b>📚 Recent Library Books</b>'
             try:
-                r = requests.get(f"{base}/api/library/recent?limit=6", timeout=10)
+                endpoint = f"{base}/api/library/recent?limit=6"
+                r = requests.get(endpoint, timeout=10,
+                                 **outbound_tls_kwargs('BOOK_FINDER', endpoint))
+                reject_protected_redirect(r, 'BOOK_FINDER')
                 if r.ok:
                     rows = (r.json() or {}).get('books') or []
             except Exception:
@@ -8403,6 +8449,7 @@ def _llm_chat(messages, temperature=0, max_tokens=900, timeout=45) -> str:
     key = get_setting('LLM_API_KEY') or os.environ.get('LLM_API_KEY')
     base = get_setting('LLM_API_BASE_URL') or os.environ.get('LLM_API_BASE_URL', 'https://api.openai.com/v1')
     model = get_setting('LLM_MODEL_NAME') or os.environ.get('LLM_MODEL_NAME', 'gpt-4o-mini')
+    tls_service = 'LLM'
     if not key:
         # Local Ollama is the PRIMARY path (free, private, no key). Its
         # OpenAI-compatible /v1 endpoint ignores the bearer token, so a
@@ -8413,12 +8460,15 @@ def _llm_chat(messages, temperature=0, max_tokens=900, timeout=45) -> str:
         base = ollama
         model = get_setting('OLLAMA_MODEL') or os.environ.get('OLLAMA_MODEL') or model
         key = 'ollama'
+        tls_service = 'OLLAMA'
+    endpoint = f"{base.rstrip('/')}/chat/completions"
     r = requests.post(
-        f"{base.rstrip('/')}/chat/completions",
+        endpoint,
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
         json={"model": model, "messages": messages,
               "temperature": temperature, "max_tokens": max_tokens},
-        timeout=timeout)
+        timeout=timeout, **outbound_tls_kwargs(tls_service, endpoint))
+    reject_protected_redirect(r, tls_service)
     r.raise_for_status()
     return r.json()["choices"][0]["message"]["content"]
 
@@ -8485,11 +8535,13 @@ def _ollama_chat(messages, timeout=40, max_tokens=200) -> str:
     model = os.environ.get('OLLAMA_MODEL') or get_setting('OLLAMA_MODEL') or 'qwen2.5:3b'
     if not base:
         raise RuntimeError("no local Ollama configured")
-    r = requests.post(f"{base}/chat/completions",
+    endpoint = f"{base}/chat/completions"
+    r = requests.post(endpoint,
                       headers={"Content-Type": "application/json"},
                       json={"model": model, "messages": messages, "temperature": 0,
                             "max_tokens": max_tokens, "keep_alive": "24h"},
-                      timeout=timeout)
+                      timeout=timeout, **outbound_tls_kwargs('OLLAMA', endpoint))
+    reject_protected_redirect(r, 'OLLAMA')
     r.raise_for_status()
     return r.json()["choices"][0]["message"]["content"]
 

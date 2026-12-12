@@ -38,6 +38,11 @@ from jevspeak import normalize_text_for_tts_jev  # noqa: E402
 # chapter number a user selects is exactly the chapter that renders here.
 from chapters import spine_docs, renderable_wordcount, _title_for, output_chapter_number  # noqa: E402
 from book_meta import read_book_meta  # noqa: E402
+from outbound_tls import (  # noqa: E402
+    protected_mode_enabled,
+    reject_protected_redirect,
+    request_kwargs,
+)
 import requests  # noqa: E402
 
 # Optional adaptive pronunciation (QA Layer 1) — same as the app. Needs an LLM
@@ -427,7 +432,9 @@ _STOCK_BOOK_VOICES = {'tontaube_marcus_audition', 'zonos3_imogen_audition', 'rev
 def _post_speech(url, payload, timeout):
     deadline = time.monotonic() + timeout
     while True:
-        response = requests.post(url, json=payload, timeout=(15, timeout))
+        response = requests.post(url, json=payload, timeout=(15, timeout),
+                                 **request_kwargs('TTS', url))
+        reject_protected_redirect(response, 'TTS')
         if payload['voice'] not in _STOCK_BOOK_VOICES or response.status_code not in (429, 503):
             return response
         retry = response.headers.get('Retry-After', '')
@@ -438,6 +445,21 @@ def _post_speech(url, payload, timeout):
             return response
         response.close()
         time.sleep(delay)
+
+
+def _download_epub_url(url, destination):
+    """Download a supplied EPUB URL using explicit trust when selected."""
+    if not protected_mode_enabled('BOOK_DOWNLOAD'):
+        urllib.request.urlretrieve(url, destination)
+        return
+    with requests.get(url, stream=True, timeout=60,
+                      **request_kwargs('BOOK_DOWNLOAD', url)) as response:
+        reject_protected_redirect(response, 'BOOK_DOWNLOAD')
+        response.raise_for_status()
+        with open(destination, 'wb') as output:
+            for chunk_bytes in response.iter_content(chunk_size=65536):
+                if chunk_bytes:
+                    output.write(chunk_bytes)
 
 
 def synth(engine_url, voice, text, chunk_chars, chapter_idx=1, model='tts-1', speed=1.0,
@@ -593,7 +615,8 @@ def main():
     epub = a.epub
     if epub.startswith('http'):
         dst = '/tmp/book.epub'
-        urllib.request.urlretrieve(epub, dst); epub = dst
+        _download_epub_url(epub, dst)
+        epub = dst
 
     # Canonical output: <repo>/data/audiobooks/<book>/ (see README "Where do I
     # find my audiobooks?"). Keeps every conversion path in one known place.

@@ -545,6 +545,26 @@ services:
       - ENABLE_GEMINI_PROFILE=${ENABLE_GEMINI_PROFILE:-0}
       - DEEPGRAM_API_KEY=${DEEPGRAM_API_KEY:-}
       - BOOK_FINDER_URL=${BOOK_FINDER_URL:-http://192.168.1.113:8095}
+      - BOOK_FINDER_TLS_REQUIRED=${BOOK_FINDER_TLS_REQUIRED:-0}
+      - BOOK_FINDER_TLS_CA_BUNDLE=${BOOK_FINDER_TLS_CA_BUNDLE:-}
+      - BOOK_FINDER_TLS_CLIENT_CERT=${BOOK_FINDER_TLS_CLIENT_CERT:-}
+      - BOOK_FINDER_TLS_CLIENT_KEY=${BOOK_FINDER_TLS_CLIENT_KEY:-}
+      - BOOK_DOWNLOAD_TLS_REQUIRED=${BOOK_DOWNLOAD_TLS_REQUIRED:-0}
+      - BOOK_DOWNLOAD_TLS_CA_BUNDLE=${BOOK_DOWNLOAD_TLS_CA_BUNDLE:-}
+      - BOOK_DOWNLOAD_TLS_CLIENT_CERT=${BOOK_DOWNLOAD_TLS_CLIENT_CERT:-}
+      - BOOK_DOWNLOAD_TLS_CLIENT_KEY=${BOOK_DOWNLOAD_TLS_CLIENT_KEY:-}
+      - OLLAMA_TLS_REQUIRED=${OLLAMA_TLS_REQUIRED:-0}
+      - OLLAMA_TLS_CA_BUNDLE=${OLLAMA_TLS_CA_BUNDLE:-}
+      - OLLAMA_TLS_CLIENT_CERT=${OLLAMA_TLS_CLIENT_CERT:-}
+      - OLLAMA_TLS_CLIENT_KEY=${OLLAMA_TLS_CLIENT_KEY:-}
+      - TTS_TLS_REQUIRED=${TTS_TLS_REQUIRED:-0}
+      - TTS_TLS_CA_BUNDLE=${TTS_TLS_CA_BUNDLE:-}
+      - TTS_TLS_CLIENT_CERT=${TTS_TLS_CLIENT_CERT:-}
+      - TTS_TLS_CLIENT_KEY=${TTS_TLS_CLIENT_KEY:-}
+      - LLM_TLS_REQUIRED=${LLM_TLS_REQUIRED:-0}
+      - LLM_TLS_CA_BUNDLE=${LLM_TLS_CA_BUNDLE:-}
+      - LLM_TLS_CLIENT_CERT=${LLM_TLS_CLIENT_CERT:-}
+      - LLM_TLS_CLIENT_KEY=${LLM_TLS_CLIENT_KEY:-}
       - UPLOAD_DIR=/data/uploads
       - LIBRARY_DIR=${LIBRARY_DIR:-/mnt/openbooks}
       - OUTPUT_DIR=/data/audiobooks
@@ -614,6 +634,7 @@ services:
       start_period: 30s
     volumes:
       # Use ABSOLUTE paths so it works regardless of where docker compose is run from
+      - ${TLS_MATERIAL_DIR:-${STACK_PATH:-/opt/epub-to-audiobook}/.secrets/tls}:/run/app-tls:ro
       - ${STACK_PATH:-/opt/epub-to-audiobook}/data/uploads:/data/uploads
       - ${STACK_PATH:-/opt/epub-to-audiobook}/data/audiobooks:/data/audiobooks
       - ${STACK_PATH:-/opt/epub-to-audiobook}/data/previews:/data/previews
@@ -714,6 +735,26 @@ services:
       # Local Ollama for the pre-sync quality-gate diagnosis (optional, background)
       - OLLAMA_URL=${OLLAMA_URL:-}
       - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen2.5:7b}
+      - BOOK_FINDER_TLS_REQUIRED=${BOOK_FINDER_TLS_REQUIRED:-0}
+      - BOOK_FINDER_TLS_CA_BUNDLE=${BOOK_FINDER_TLS_CA_BUNDLE:-}
+      - BOOK_FINDER_TLS_CLIENT_CERT=${BOOK_FINDER_TLS_CLIENT_CERT:-}
+      - BOOK_FINDER_TLS_CLIENT_KEY=${BOOK_FINDER_TLS_CLIENT_KEY:-}
+      - BOOK_DOWNLOAD_TLS_REQUIRED=${BOOK_DOWNLOAD_TLS_REQUIRED:-0}
+      - BOOK_DOWNLOAD_TLS_CA_BUNDLE=${BOOK_DOWNLOAD_TLS_CA_BUNDLE:-}
+      - BOOK_DOWNLOAD_TLS_CLIENT_CERT=${BOOK_DOWNLOAD_TLS_CLIENT_CERT:-}
+      - BOOK_DOWNLOAD_TLS_CLIENT_KEY=${BOOK_DOWNLOAD_TLS_CLIENT_KEY:-}
+      - OLLAMA_TLS_REQUIRED=${OLLAMA_TLS_REQUIRED:-0}
+      - OLLAMA_TLS_CA_BUNDLE=${OLLAMA_TLS_CA_BUNDLE:-}
+      - OLLAMA_TLS_CLIENT_CERT=${OLLAMA_TLS_CLIENT_CERT:-}
+      - OLLAMA_TLS_CLIENT_KEY=${OLLAMA_TLS_CLIENT_KEY:-}
+      - TTS_TLS_REQUIRED=${TTS_TLS_REQUIRED:-0}
+      - TTS_TLS_CA_BUNDLE=${TTS_TLS_CA_BUNDLE:-}
+      - TTS_TLS_CLIENT_CERT=${TTS_TLS_CLIENT_CERT:-}
+      - TTS_TLS_CLIENT_KEY=${TTS_TLS_CLIENT_KEY:-}
+      - LLM_TLS_REQUIRED=${LLM_TLS_REQUIRED:-0}
+      - LLM_TLS_CA_BUNDLE=${LLM_TLS_CA_BUNDLE:-}
+      - LLM_TLS_CLIENT_CERT=${LLM_TLS_CLIENT_CERT:-}
+      - LLM_TLS_CLIENT_KEY=${LLM_TLS_CLIENT_KEY:-}
       # Per-call LLM ceiling. MUST stay below PREPARE_GRACE_MINUTES or a slow
       # endpoint stalls preprocessing past the watchdog and loops the render.
       - LLM_TIMEOUT_SECONDS=${LLM_TIMEOUT_SECONDS:-60}
@@ -721,6 +762,7 @@ services:
       # Shared GPU-hours state (webapp reads for the quota readout, worker writes)
       - KAGGLE_RENDER_STATE=/data/kaggle_render_state.json
     volumes:
+      - ${TLS_MATERIAL_DIR:-${STACK_PATH:-/opt/epub-to-audiobook}/.secrets/tls}:/run/app-tls:ro
       - ${STACK_PATH:-/opt/epub-to-audiobook}/data/uploads:/data/uploads
       - ${STACK_PATH:-/opt/epub-to-audiobook}/data/audiobooks:/data/audiobooks
       - ${STACK_PATH:-/opt/epub-to-audiobook}/data/previews:/data/previews

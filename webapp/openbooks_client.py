@@ -6,6 +6,7 @@ import threading
 import time
 
 import requests
+from outbound_tls import reject_protected_redirect, request_kwargs
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,9 @@ def search_books(query: str, timeout: float = 95.0):
         f"{BOOK_FINDER_URL}/api/bookfinder/search",
         params={"q": clean_query},
         timeout=timeout,
+        **request_kwargs("BOOK_FINDER", f"{BOOK_FINDER_URL}/api/bookfinder/search"),
     )
+    reject_protected_redirect(resp, "BOOK_FINDER")
     resp.raise_for_status()
     data = resp.json()
     return data.get("results") or []
@@ -70,7 +73,9 @@ def _bg_sync_to_uploads(
                 params=params,
                 stream=True,
                 timeout=60,
+                **request_kwargs("BOOK_FINDER", f"{BOOK_FINDER_URL}/api/bookfinder/file"),
             )
+            reject_protected_redirect(resp, "BOOK_FINDER")
             if resp.status_code == 200:
                 tmp = dest.with_name(f".{dest.name}.tmp")
                 with tmp.open("wb") as out:
@@ -101,7 +106,9 @@ def request_book_grab(command: str, title: str = "", author: str = "", timeout: 
         f"{BOOK_FINDER_URL}/api/bookfinder/grab",
         json={"command": clean_cmd, "title": title, "author": author},
         timeout=timeout,
+        **request_kwargs("BOOK_FINDER", f"{BOOK_FINDER_URL}/api/bookfinder/grab"),
     )
+    reject_protected_redirect(resp, "BOOK_FINDER")
     resp.raise_for_status()
     data = resp.json()
     if data.get("status") != "success":

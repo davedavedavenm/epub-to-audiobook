@@ -1,5 +1,28 @@
 # Decisions — EPUB to Audiobook
 
+## 12 December 2026 — Keep outbound service TLS opt-in until identities are provisioned
+
+Book Finder, direct URL EPUB acquisition, native Ollama `/v1`, configured LLM
+APIs, and HTTP TTS clients support per-service protected mode using HTTPS, an
+explicitly configured CA bundle, and an optional
+client certificate/key pair. Protected mode rejects plaintext endpoints,
+incomplete trust configuration and redirects. Any CA or client identity path
+also activates protected mode. It has no insecure retry or
+fallback. Leave it disabled for current routes until the service owner has
+provisioned identities and verified API compatibility. This repository does
+not change any live service route or credential. Certificate material belongs
+in the host's restricted `.secrets/tls` directory and is mounted read-only.
+
+Authority: [Requests TLS verification and client certificate documentation](https://requests.readthedocs.io/en/latest/user/advanced/#ssl-cert-verification)
+and [Ollama OpenAI compatibility](https://docs.ollama.com/api/openai-compatibility),
+checked 12 December 2026. Ollama's local server documents an OpenAI-compatible
+`/v1/chat/completions` route; Requests supports explicit CA verification and
+client certificate/key files. For the installed Requests version, see its
+[2.33.0 source documentation](https://github.com/psf/requests/blob/v2.33.0/docs/user/advanced.rst).
+Its client certificate support requires an unencrypted key file. This change
+proves certificate identity checks only; it does not prove or enforce a
+post-quantum key-exchange group in the production Python/OpenSSL runtime.
+
 ## 28 November 2026 — Retire the Baby Mynah Cape Town audiobook candidate
 
 Dave rejected this voice after hearing the first three pages of Zeinab Badawi’s *An African History of Africa*. Retire this adapter and recipe from the South African audiobook shortlist. [Listening record](VOICES.md#28-november-2026--cape-town-voice-on-badawi).

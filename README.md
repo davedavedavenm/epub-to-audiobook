@@ -344,6 +344,33 @@ Add your own from a 15–30 s WAV clip — see [GETTING-STARTED.md](GETTING-STAR
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` / `TELEGRAM_WEBHOOK_SECRET` | Telegram notifications and official webhook-secret validation |
 | `DEEPGRAM_API_KEY` / `INWORLD_API_KEY` / `AWS_*` | Cloud engine credentials |
 
+### Protected outbound service TLS
+
+Outbound Book Finder, direct URL download, Ollama `/v1`, configured LLM API,
+and HTTP TTS clients accept opt-in server-authenticated TLS with a
+caller-supplied CA bundle. A client certificate
+and key can be supplied for mutual TLS. Set the service's `*_TLS_REQUIRED=1`,
+keep its endpoint on HTTPS, and set `*_TLS_CA_BUNDLE` to a mounted PEM CA file.
+Supplying any CA or client identity path also activates protected mode, even if
+the boolean flag is left at its default.
+The optional identity settings are `*_TLS_CLIENT_CERT` and
+`*_TLS_CLIENT_KEY`. Compose mounts `TLS_MATERIAL_DIR` read-only at
+`/run/app-tls`; configure those paths inside the container, for example
+`/run/app-tls/book-ca.pem`. Protected requests reject redirects and never retry
+over HTTP. Keep the flags off until the service identity and API contract are
+proven. Existing HTTP routes remain in place while disabled.
+
+Requests requires its client private key file to be unencrypted. This TLS
+configuration verifies service identity; it does not enforce or prove a
+post-quantum key-exchange group in the production Python/OpenSSL runtime.
+
+The supported HTTP call paths include Book Finder search/grab/download, direct
+URL EPUB acquisition by `scripts/convert_book.py` (prefix `BOOK_DOWNLOAD`),
+Telegram proxy requests, native Ollama chat calls from the web app and metadata
+helper, configured LLM API requests, and app/converter HTTP TTS synthesis and
+ZONOS3 enrollment. The separate
+Edge TTS websocket library retains its library-managed TLS trust behavior.
+
 ## API Endpoints
 
 | Endpoint | Method | Description |

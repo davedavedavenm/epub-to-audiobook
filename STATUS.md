@@ -1,5 +1,24 @@
 # Project Status & Remaining Tasks
 
+## 12 December 2026 — Outbound client TLS capability staged
+
+The Book Finder proxy/download clients, native Ollama `/v1` callers, direct URL
+EPUB acquisition, and HTTP TTS render/enrollment paths now have opt-in
+server-authenticated TLS with an explicit CA file and optional client identity.
+Protected mode rejects HTTP endpoints, incomplete trust settings, and
+redirects. The new local-only suite passed 16 cases: synthetic trusted TLS,
+wrong hostname, refused connection, redirect refusal, malformed configuration,
+config rollback/default, direct URL acquisition, and Book Finder/Ollama/TTS
+client wiring. `docker compose config --quiet` and
+Python compilation passed.
+
+**Not live-verified or enabled:** no managed certificate identities or API
+compatibility proof are present for the production Book Finder or Ollama
+services; all routes remain unchanged and the switches default off. The test
+proves certificate identity validation, not post-quantum key exchange. Edge
+TTS continues to use its library-managed trust store. No real download, model
+request, narration, job, or live route change was made.
+
 Dave rejected the Baby Mynah Cape Town reading on Badawi’s first three pages. The candidate is retired for audiobook use and has no live Studio catalogue entry. [Listening verdict](VOICES.md#28-november-2026--cape-town-voice-on-badawi).
 
 ## 28 November 2026 — Regional desk listening verdict

@@ -4,6 +4,7 @@ import logging
 import re
 from pathlib import Path
 import requests
+from outbound_tls import reject_protected_redirect, request_kwargs as outbound_tls_kwargs
 import xml.etree.ElementTree as ET
 import zipfile
 from bs4 import BeautifulSoup
@@ -153,7 +154,10 @@ Here is the book sample:
     try:
         endpoint = f"{settings['LLM_API_BASE_URL'].rstrip('/')}/chat/completions"
         logging.info(f"Requesting LLM metadata from {endpoint} using model {settings['LLM_MODEL_NAME']}...")
-        resp = requests.post(endpoint, headers=headers, json=payload, timeout=60)
+        service = 'OLLAMA' if settings.get('LLM_API_KEY') == 'ollama' else 'LLM'
+        resp = requests.post(endpoint, headers=headers, json=payload, timeout=60,
+                             **outbound_tls_kwargs(service, endpoint))
+        reject_protected_redirect(resp, service)
         resp.raise_for_status()
 
         data = resp.json()
@@ -285,7 +289,12 @@ def _call_llm_json(prompt: str, settings: dict, temperature: float = 0.1):
     # explicitly optional: a timeout must degrade to the deterministic
     # heuristic quickly, not hold a book hostage.
     resp = requests.post(endpoint, headers=headers, json=payload,
-                         timeout=LLM_TIMEOUT_SECONDS)
+                         timeout=LLM_TIMEOUT_SECONDS,
+                         **outbound_tls_kwargs(
+                             'OLLAMA' if settings.get('LLM_API_KEY') == 'ollama' else 'LLM',
+                             endpoint))
+    reject_protected_redirect(
+        resp, 'OLLAMA' if settings.get('LLM_API_KEY') == 'ollama' else 'LLM')
     resp.raise_for_status()
     content = resp.json()['choices'][0]['message']['content'].strip()
     content = _strip_markdown_fences(content)
@@ -443,7 +452,10 @@ Here is the book sample:
     try:
         endpoint = f"{settings['LLM_API_BASE_URL'].rstrip('/')}/chat/completions"
         logging.info(f"Requesting LLM lexicon from {endpoint} using model {settings['LLM_MODEL_NAME']}...")
-        resp = requests.post(endpoint, headers=headers, json=payload, timeout=60)
+        service = 'OLLAMA' if settings.get('LLM_API_KEY') == 'ollama' else 'LLM'
+        resp = requests.post(endpoint, headers=headers, json=payload, timeout=60,
+                             **outbound_tls_kwargs(service, endpoint))
+        reject_protected_redirect(resp, service)
         resp.raise_for_status()
 
         data = resp.json()
