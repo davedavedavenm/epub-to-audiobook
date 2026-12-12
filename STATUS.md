@@ -1,6 +1,6 @@
 # Project Status & Remaining Tasks
 
-## 12 December 2026 — Outbound client TLS capability staged
+## 12 December 2026 — Outbound client TLS deployed with enforcement off
 
 The Book Finder proxy/download clients, native Ollama `/v1` callers, direct URL
 EPUB acquisition, and HTTP TTS render/enrollment paths now have opt-in
@@ -12,12 +12,30 @@ config rollback/default, direct URL acquisition, and Book Finder/Ollama/TTS
 client wiring. `docker compose config --quiet` and
 Python compilation passed.
 
-**Not live-verified or enabled:** no managed certificate identities or API
-compatibility proof are present for the production Book Finder or Ollama
-services; all routes remain unchanged and the switches default off. The test
-proves certificate identity validation, not post-quantum key exchange. Edge
-TTS continues to use its library-managed trust store. No real download, model
-request, narration, job, or live route change was made.
+**Zorin runtime verification:** ran the deployed webapp image from revision
+`5636a9034d8db94ad9c4848aeb1eddcf88b2332b` as its normal app user in a
+disposable container with a read-only root filesystem, a temporary filesystem
+for fixture keys, loopback-only networking, and no production mounts or
+credentials. With `BOOK_FINDER_TLS_REQUIRED=1`, the image's
+`openbooks_client.search_books()` accepted a local CA and matching DNS name.
+It rejected a wrong hostname, an untrusted issuer, an HTTPS redirect, an
+HTTP downgrade redirect, direct HTTP, and a refused TCP connection. The
+fixture recorded three expected HTTPS requests and zero requests to either
+redirect target or the plaintext server. The image used Requests 2.33.0,
+urllib3 2.8.0, and OpenSSL 3.5.9. This exercise measured server certificate
+verification and refusal behavior. Mutual TLS and the negotiated
+post-quantum key exchange group still need separate validation.
+
+**Production enforcement remains off.** Infra's protected Book Bot listener
+on port 8495 admits only VM 104 with its dedicated client identity. It exposes
+`GET /health` and `POST /acquire`, so it cannot serve EPUB's
+`/api/bookfinder/search`, `/api/bookfinder/grab`, and `/api/bookfinder/file`
+contract. Enabling Book Finder TLS on the current HTTP route would reject it
+before connecting. Enforce once the owner supplies an HTTPS endpoint with
+the EPUB routes, admits Zorin, and provisions EPUB's trust and client identity
+as required by that endpoint. Native Ollama also needs a separately verified
+endpoint and identity for this client. Edge TTS uses its library-managed
+trust store.
 
 Dave rejected the Baby Mynah Cape Town reading on Badawi’s first three pages. The candidate is retired for audiobook use and has no live Studio catalogue entry. [Listening verdict](VOICES.md#28-november-2026--cape-town-voice-on-badawi).
 
