@@ -1,4 +1,17 @@
 # Project Status & Remaining Tasks
+## 15 December 2026 - Four additional engine candidates
+
+Kitten, Pocket, OmniVoice and Reverb have the same FastAPI and Starlette pins as Gemini and the proxy.
+Each server file matched the running image after line-ending normalization. Tested disposable copies of those images
+with networking disabled and a temporary Python path containing the new wheels plus opentelemetry-api 1.46.1.
+All four passed dependency checks, served the API schema and rejected an empty speech request with 422.
+Kitten, Pocket and OmniVoice returned 200 for health. Reverb returned the expected 503 with model startup disabled.
+
+These checks do not cover model loading or audio. Keep existing voice selections and licensing restrictions.
+Before rollout, build each candidate independently without rebuilding other engines, verify its real readiness,
+compare the accepted preview and check rollback under idle conditions. Avoid a full parallel build on Zorin.
+The two installed Chatterbox environments require Starlette below 1 through Gradio.
+The upstream Kokoro image uses Python 3.10 and pins FastAPI 0.115.6. Neither is covered by these pins.
 ## 15 December 2026 - Speech service framework update
 
 Gemini and the proxy both pin [FastAPI 0.168.1](https://pypi.org/project/fastapi/0.168.1/) (MIT)
