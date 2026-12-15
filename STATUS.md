@@ -1,4 +1,12 @@
 # Project Status & Remaining Tasks
+
+## 15 December 2026 - Remaining Zorin Starlette candidates
+
+Five isolated candidate images are staged for Reverb, OmniVoice, Kokoro, Chatterbox Nano and Chatterbox Turbo.
+OmniVoice passed the API checks. Bounded starts for Reverb, OmniVoice and Kokoro stopped at the host I/O gate.
+Both Chatterbox builds passed dependency checks. Health, speech and rollout remain open for both.
+The [rebuild and rollout record](STARLETTE-REMEDIATION.md) contains exact image IDs, dependency pins and verification gates.
+
 ## 15 December 2026 - Four additional engine candidates
 
 Kitten, Pocket, OmniVoice and Reverb have the same FastAPI and Starlette pins as Gemini and the proxy.

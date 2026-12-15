@@ -1,0 +1,61 @@
+# Zorin Starlette engine candidates
+
+15 December 2026 · CVE-2026-48710
+
+The [Starlette advisory](https://github.com/advisories/GHSA-86qp-5c8j-p5mr) lists 1.0.1 as the fixed release. Kitten, Pocket, Gemini and the proxy already run Starlette 1.10.0. The table records the five candidates staged separately on Zorin. Every active service below retained its original image and container ID, and each reported zero restarts.
+
+| Engine | Running image SHA-256 | Staged image SHA-256 | Staged tag |
+| --- | --- | --- | --- |
+| Reverb | `bae3859e0e0317c06efbde1146f558f2942e7da5a5e0436c5934094503d598c1` | `9ac5808583ad253ace808a18b09fd138f0875f0a993796dd76f3dcb591932099` | `epub-to-audiobook-reverb:54a123f-canary` |
+| OmniVoice | `18d3f049786ef4ecbe591a3ed67ac52fcae08b1500facb30988375e01582f579` | `e08f2e014d035133084f7422dfed645db88ed3e2e4b679d8082c8a42e821d95b` | `epub-to-audiobook-omnivoice-tts:54a123f-canary` |
+| Kokoro | `f2b9e8a9e9980494d4f8c64ec2878cc87016eb5e5a2c6c29443f57671baea474` | `0a7552c5d0b1332f7251f254f146dafa8cff323270348fa96e83a6fd5c4dbffe` | `local/epub-kokoro:0.2.2-starlette-canary` |
+| Chatterbox Nano | `8ec70a287511e40258369ed4a389113d696e8efaa18c8fad04512837f85148b7` | `b9443037cfeff17e38fdf9dbd10273551c7412fc831a79bdeaaa08c3f36bff43` | `local/epub-chatterbox-nano:starlette-canary` |
+| Chatterbox Turbo | `aa8ab718456dd82b9e840ecf5bb4473733e83e692c34bfb37719cdf7c9b7b809` | `824c89b9002e8f888bd8cbb8b0dc7e6c83063a4bbd683515b0f083ab469ff6a3` | `local/epub-chatterbox-turbo:starlette-canary` |
+
+The live CPU narrator image also has Starlette 1.10.0 and Tontaube has 1.6.0. The ZONOS3, web and worker Python environments have no Starlette package.
+
+## Rebuild the dependency layers
+
+Verify the input image ID before using a local tag in `FROM`. Download only the pinned wheels into a separate wheelhouse and verify their SHA-256 digests against PyPI release metadata. Build with `--pull=false --network none`. Reinstall or upgrade only the listed dependencies. Preserve the default user, command and entrypoint, and run the image's own package consistency check.
+
+### OmniVoice and Reverb
+
+Use source commit `54a123fd401a683833bcab0ca8326ced3ad3ecba` with [OmniVoice's requirements](omnivoice/requirements.txt) and [Reverb's requirements](reverb/requirements.txt). The services use CPU models. OmniVoice keeps the [pinned adapter revision](https://github.com/k2-fsa/OmniVoice/tree/468e927ba3716cd8dd86421148dfb3046e9f9d7b) and the already cached `k2-fsa/OmniVoice` snapshot `c5fdb5ccb189668d56333f77ba2629f4cd7535f4`. Reverb uses the [pinned stock Reverb model](https://huggingface.co/software-mansion/Reverb-TTS), INT8 English male narrator preset and its existing noncommercial-use attribution.
+
+For a derived image, the framework packages are `fastapi==0.168.1`, `starlette==1.10.0` and `opentelemetry-api==1.46.1`. The original `server.py` files matched the repo source after line-ending normalization. OmniVoice's offline Dockerfile uses the verified original base with the following layer, then restores `USER appuser`.
+
+```dockerfile
+USER root
+RUN --mount=type=bind,source=wheels,target=/wheels \
+    python -m pip install --no-cache-dir --no-index --find-links=/wheels \
+        fastapi==0.168.1 starlette==1.10.0 opentelemetry-api==1.46.1 && \
+    python -m pip check
+USER appuser
+```
+
+The staged Reverb image carries both its base ID and source revision in the OCI labels. Its model remains the snapshot `72be799c8fb6d56a206d260b425c48bf3bd5943d`, with the existing read-only Hub cache mount and codec snapshot `0e3a9177c2991016b8e5e17d23aa474ee665bef2`.
+
+### Kokoro
+
+Use the [upstream Kokoro-FastAPI image](https://github.com/remsky/Kokoro-FastAPI/releases) `ghcr.io/remsky/kokoro-fastapi-cpu:v0.2.2` with manifest digest `sha256:76549cce3c5cc5ed4089619a9cffc3d39a041476ff99c5138cd18b6da832c4d7`. Keep Python 3.10 and the existing Kokoro, Misaki, CPU Torch and model files.
+
+1. Copy `/app/pyproject.toml` and `/app/uv.lock` from that exact image. Replace `fastapi==0.115.6` with `fastapi==0.162.5`. Add `starlette==1.7.0` and `opentelemetry-api==1.46.1` to the same dependency list.
+2. Run `uv lock --python 3.13` with uv 0.13.13. On Windows set `PYTHONUTF8=1` for the lock process because the pinned Kokoro Git package's build script reads its README using the default encoding. Verify the lock retains every existing dependency source. The only version changes were FastAPI and Starlette. Added releases were the telemetry API, typing inspection 0.4.2 and annotated-doc 0.0.6 for Python 3.10 or 0.0.7 for newer interpreters.
+3. Copy the updated project and lock over `/app/` in the derived image. With uv from the original image, install wheel 0.45.1 temporarily into `/app/.venv`. Install the five pinned runtime wheels into that environment. Rebuild the editable Kokoro project with `uv pip install --python /app/.venv/bin/python --no-index --no-deps --no-build-isolation --reinstall-package kokoro-fastapi --editable /app`.
+4. Uninstall the temporary wheel package, run `uv pip check --python /app/.venv/bin/python`, then set `UV_NO_SYNC=1` and restore `USER appuser`. The [uv run setting](https://docs.astral.sh/uv/reference/cli/#uv-run--no-sync) keeps the checked image environment in use at startup. The original entrypoint also confirmed its model files were already valid in the canary logs.
+
+### Chatterbox Nano and Turbo
+
+Use the [same pinned upstream Chatterbox source](https://github.com/resemble-ai/chatterbox/blob/5de7a54aa4e5e2baadb0182dde554908b48b85c2/pyproject.toml) as both running images. Change its project version from `0.1.7` to `0.1.7+homelab.1` and its dependency from `gradio==6.8.0` to [`gradio==6.15.1`](https://pypi.org/project/gradio/6.15.1/). Build the universal wheel with `python -m pip wheel --no-deps --wheel-dir ./wheels .`. All 50 packaged Python source files matched the pinned source.
+
+For each base separately, install the three framework wheels above and `gradio==6.15.1`, `gradio-client==2.5.0` and `hf-gradio==0.4.1` with offline pip. Replace Chatterbox with its rebuilt wheel using `pip install --no-index --no-deps --find-links=/wheels 'chatterbox-tts==0.1.7+homelab.1'`. This preserves the installed Perth 1.1.0 checkout at `ff1c8ac55a976971245cdd53c18d6131ca00d993`, whose upstream wheel requirement still refers to the Git branch. Both final builds passed `pip check`. Preserve each deployed wrapper separately. Their `server.py` files differ even though the model package commit matches.
+
+## Runtime evidence and rollout gates
+
+OmniVoice reached health and OpenAPI with six available voices and rejected an empty speech request with 422 on the staged image. Model import crossed the 3% full I/O guard at 3.59% before returning audio. Kokoro verified its upgraded framework and existing files, then still crossed the same guard after a paced model and library warm-up and a quarter-core start. Reverb's existing candidate also stopped during its bounded start. Neither Chatterbox image has passed a speech test. No replacement has a new real-speech transcript.
+
+Disposable test and warm-up containers were removed. Prepared Dockerfile inputs, pressure logs and image tags remain available under `/tmp/zorin-starlette-work.s9vUp4qQ` and `/tmp/zorin-starlette-speech.*` on Zorin from this session. The UI returned HTTP 200 after each stop. Keep further runs serial and staged off Zorin where possible. Before activating on Zorin, require an idle render lane, quiet I/O and memory, the original pressure and health guards, the exact published or local image ID, usable speech checked against its input, the existing preview hash checks and prepared rollback.
+
+Both active OmniVoice and Turbo containers reference the expired `/tmp/studio-voices-nov27.sa68rn9a/reuse-engines.yml` layer. The current tracked base and normal override matched the live environment and resources. A durable image override for Turbo must preserve its distinct wrapper and image. Use distinct derived tags for Kokoro and the Chatterbox variants and leave upstream tags mapped to their original releases.
+
+Before a single-engine swap, save its exact running image under a unique rollback tag, snapshot the service's effective mounts, ports, environment, health checks, CPU and memory controls, and preview hashes, and dry-run the selected Compose service. Recreate only that service with `docker compose up -d --no-deps --no-build --pull never SERVICE` using its verified Compose files and candidate tag. On regression, point that same release input at the rollback tag and repeat the single-service command. Verify the service health, queue, other container IDs and selected preview hashes after activation or rollback.
