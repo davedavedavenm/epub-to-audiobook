@@ -1,4 +1,15 @@
 # Project Status & Remaining Tasks
+## 15 December 2026 - Speech service framework update
+
+Gemini and the proxy both pin [FastAPI 0.168.1](https://pypi.org/project/fastapi/0.168.1/) (MIT)
+and [Starlette 1.10.0](https://pypi.org/project/starlette/1.10.0/) (BSD-3-Clause).
+The older FastAPI constraints precluded the [Starlette fix](https://github.com/advisories/GHSA-86qp-5c8j-p5mr).
+Both isolated Python 3.11 container builds passed dependency checks. With external networking
+disabled and disposable data, the proxy returned 200 and Gemini returned 503 unconfigured
+then 200 with synthetic configuration. These tests cover startup and health only.
+No provider request, audio evaluation or production clearance is implied. Before rollout,
+check idle lanes and profiles, preserve the previous images and commit for rollback,
+then verify both health endpoints and refresh the running image reports.
 
 ## 12 December 2026 — Book Finder can require a dedicated client identity
 
