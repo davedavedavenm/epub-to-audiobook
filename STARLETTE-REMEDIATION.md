@@ -59,3 +59,11 @@ Disposable test and warm-up containers were removed. Prepared Dockerfile inputs,
 Both active OmniVoice and Turbo containers reference the expired `/tmp/studio-voices-nov27.sa68rn9a/reuse-engines.yml` layer. The current tracked base and normal override matched the live environment and resources. A durable image override for Turbo must preserve its distinct wrapper and image. Use distinct derived tags for Kokoro and the Chatterbox variants and leave upstream tags mapped to their original releases.
 
 Before a single-engine swap, save its exact running image under a unique rollback tag, snapshot the service's effective mounts, ports, environment, health checks, CPU and memory controls, and preview hashes, and dry-run the selected Compose service. Recreate only that service with `docker compose up -d --no-deps --no-build --pull never SERVICE` using its verified Compose files and candidate tag. On regression, point that same release input at the rollback tag and repeat the single-service command. Verify the service health, queue, other container IDs and selected preview hashes after activation or rollback.
+
+## Persist a Zorin release
+
+Use [the Zorin audio overlay](docker-compose.zorin-audio.yml) with the two normal Compose files. Its five local image selectors are explicitly scoped to Zorin. The overlay removes their build targets and disables pulling for those selected services, so a later general deploy can retain the exact verified local images.
+
+Select the exact local tag for each approved engine with its `ZORIN_*_IMAGE` variable in the Zorin stack’s `.env`. Once overlay selection is verified against live Compose, record `COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml:docker-compose.zorin-audio.yml` on Zorin. Preserve the original `.env` settings and record the previous selection for rollback. Docker Compose reads this order for normal deploy and status commands.
+
+Set the image selector only for an engine that passed its own speech and rollback gates. Keep the previous tag, observed configuration and any preview fingerprints with each deployment receipt. Check the selected service and exact image ID immediately before and after every single-service recreation.

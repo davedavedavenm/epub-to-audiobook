@@ -1,0 +1,22 @@
+# Apply only in the Zorin audiobook checkout. Its .env selects the local images
+# that have passed the speech and rollback gates on that host.
+services:
+  reverb:
+    image: "${ZORIN_REVERB_IMAGE:-epub-to-audiobook-reverb:latest}"
+    build: !reset null
+    pull_policy: never
+  omnivoice-tts:
+    image: "${ZORIN_OMNIVOICE_IMAGE:-epub-to-audiobook-omnivoice-tts:latest}"
+    build: !reset null
+    pull_policy: never
+  kokoro-tts:
+    image: "${ZORIN_KOKORO_IMAGE:-ghcr.io/remsky/kokoro-fastapi-cpu:v0.2.2}"
+    pull_policy: never
+  chatterbox-nano:
+    image: "${ZORIN_CHATTERBOX_NANO_IMAGE:-ghcr.io/davedavedavenm/epub-to-audiobook-chatterbox:latest}"
+    build: !reset null
+    pull_policy: never
+  chatterbox-tts:
+    image: "${ZORIN_CHATTERBOX_TURBO_IMAGE:-epub-studio-verified/chatterbox-tts:aa8ab718456d}"
+    build: !reset null
+    pull_policy: never
