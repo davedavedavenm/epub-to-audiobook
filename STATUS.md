@@ -1,5 +1,12 @@
 # Project Status & Remaining Tasks
 
+## 16 December 2026 - Kokoro live Starlette update
+
+Zorin’s Kokoro service runs Starlette 1.7.0 on image `0a7552c5d0b1`. The isolated and live requests produced valid speech, and offline transcription matched the input in both.
+The live service preserved the accepted preview, mounts and ports, and returned healthy with zero restarts. The Zorin Compose overlay selects the verified local image for subsequent deployments.
+Reverb, OmniVoice, Nano and Turbo still need a real-speech gate. [Release and rollback evidence](STARLETTE-REMEDIATION.md#16-december-kokoro-release).
+
+
 ## 15 December 2026 - Remaining Zorin Starlette candidates
 
 Five isolated candidate images are staged for Reverb, OmniVoice, Kokoro, Chatterbox Nano and Chatterbox Turbo.

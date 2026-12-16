@@ -67,3 +67,13 @@ Use [the Zorin audio overlay](docker-compose.zorin-audio.yml) with the two norma
 Select the exact local tag for each approved engine with its `ZORIN_*_IMAGE` variable in the Zorin stack’s `.env`. Once overlay selection is verified against live Compose, record `COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml:docker-compose.zorin-audio.yml` on Zorin. Preserve the original `.env` settings and record the previous selection for rollback. Docker Compose reads this order for normal deploy and status commands.
 
 Set the image selector only for an engine that passed its own speech and rollback gates. Keep the previous tag, observed configuration and any preview fingerprints with each deployment receipt. Check the selected service and exact image ID immediately before and after every single-service recreation.
+
+## 16 December Kokoro release
+
+At 07:34 UTC Zorin accepted Kokoro image `0a7552c5d0b1332f7251f254f146dafa8cff323270348fa96e83a6fd5c4dbffe` in container `a01d7f0a76bf86dc7e467a3a282b9084a822c91465dcba354383eef6b74e4cc3`. It runs FastAPI 0.162.5 and Starlette 1.7.0. The isolated image returned 67 voices, handled OpenAPI, rejected the empty speech request with HTTP 422, and stayed within the host guard at 2.42% peak full I/O pressure. The warmed release kept the same image, model, mounts, ports and preview selection through the live speech check.
+
+Both generated takes transcribed as “The silver lantern glowed beside the quiet river.” The live 3.683-second mono WAV had SHA-256 `4ca24eace703a3c7da5323685480581350ec4b6ec436d028a553f07dc9c99443`. The preview status and hash matched, the other running container IDs matched, and the queue resumed in its original state. Kokoro was healthy with zero restarts.
+
+The fresh receipt is at `/home/dave/epub-audio-release-backups/20261216-kokoro.3GblAKZ9` on Zorin. `COMPOSE_FILE` selects the two normal files plus the tracked Zorin overlay at `38090518210d384d5161ef8623330f76c8f1151d`. `ZORIN_KOKORO_IMAGE` selects `local/epub-kokoro:starlette-20261216-0a7552c5d0b1`. The old image is held as `local/epub-kokoro:rollback-20261216-f2b9e8a9e998` and can also be recovered from the verified vendor digest above.
+
+Two guarded switches exercised the rollback. Compare absent optional DNS lists and empty lists as equivalent. Normalize CRLF in the transcript acknowledgement before comparing its digest. Both returns to the original image passed health, and the last switch passed the normalized configuration and speech checks before persisting the image selection.
