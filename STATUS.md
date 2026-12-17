@@ -4,6 +4,8 @@
 
 Read back the four live Starlette versions. Nano and Turbo use 0.52.1, OmniVoice uses 0.46.2, and Reverb uses 0.47.3. The staged images carry the compatible framework updates. Reverb's morning canary reached its runtime warm deadline. The evening Nano canary warmed Torch and its first model file, then stopped when host swap-out rose by 242 pages. Exact original container, caller, preview and queue checks passed. All four still require a fully verified release. [Cache and swap evidence](STARLETTE-REMEDIATION.md#17-december-cache-diagnostics).
 
+Added a read-only before-and-after collector for host pressure, swap-out and selected cgroup charges and peaks. Two read-only Zorin snapshots compared successfully for the Ollama cgroup over 0.26 seconds. Host swap-out, cumulative stall time and the selected cgroup readings were unchanged. Use the collector with the protected maintenance runner to record net changes across a probe. [Paired memory evidence](STARLETTE-REMEDIATION.md#paired-memory-evidence).
+
 ## 16 December 2026 - Kokoro live Starlette update
 
 Zorin’s Kokoro service runs Starlette 1.7.0 on image `0a7552c5d0b1`. The isolated and live requests produced valid speech, and offline transcription matched the input in both.

@@ -105,3 +105,21 @@ Zorin used 7,684 MiB of its 8,191 MiB NVMe swapfile. There were no active zram d
 | Reverb | 0.47.3 | FastAPI 0.116.1 requires Starlette below 0.48.0. |
 
 The live metadata read confirmed all four originals were healthy with zero restarts. Docker confirms the full original filesystem layer chain is the prefix of each staged image, and the original user, command and entrypoint match each candidate. The pinned framework rebuilds above are the dependency-only repair. They still need a verified rollout because a change to those dependencies must take effect in a fresh engine process. Keep the existing per-engine caller, denied-input, real speech, transcript and rollback gates.
+
+### Paired memory evidence
+
+Use [audio_memory_evidence.py](scripts/audio_memory_evidence.py) alongside the protected maintenance runner. Use short service labels and resolve the exact cgroup v2 paths from verified service or container identities before capture. Take both snapshots on the same boot. Save the after snapshot immediately after the probe and, if the runner is holding a disposable, before its teardown. Use the same selected labels for both snapshots and retain the JSON files with the protected receipt.
+
+```bash
+python3 scripts/audio_memory_evidence.py snapshot \
+  --cgroup ollama=/system.slice/ollama.service > "$receipt/memory-before.json"
+# Run the separately approved, guarded probe here.
+python3 scripts/audio_memory_evidence.py snapshot \
+  --cgroup ollama=/system.slice/ollama.service > "$receipt/memory-after.json"
+python3 scripts/audio_memory_evidence.py compare \
+  "$receipt/memory-before.json" "$receipt/memory-after.json" > "$receipt/memory-delta.json"
+```
+
+Snapshots include host swap-out pages, available memory in KiB, memory and I/O pressure averages and cumulative stall time in microseconds. Cgroup snapshots include current charges, anonymous and file-backed memory, swap, and available lifetime peaks in bytes. The files contain aggregate counters, an ephemeral boot ID and cgroup directory identities. Use service names for labels because the labels appear in the receipt.
+
+Compare reports net changes. A decrease in a cumulative counter or peak makes that delta unavailable. A missing or replaced cgroup has no comparable delta. A lower current swap charge is a change in allocation, and host swap-out pages measure activity across the whole machine. Use these readings to describe the interval alongside the existing guard and time-stamped evidence. They cannot identify the writer of a host swap-out or replace guard readings. [Linux PSI](https://docs.kernel.org/accounting/psi.html) · [Cgroup v2 memory interfaces](https://docs.kernel.org/admin-guide/cgroup-v2.html#memory-interface-files)
