@@ -10,6 +10,12 @@ from pathlib import Path, PurePosixPath
 from uuid import UUID
 
 SCHEMA = 1
+HOST_MEMORY_FIELDS = {
+    "mem_available_kib": "MemAvailable",
+    "mem_free_kib": "MemFree",
+    "swap_free_kib": "SwapFree",
+    "swap_total_kib": "SwapTotal",
+}
 CGROUP_METRICS = {
     "current_bytes": "memory.current",
     "swap_bytes": "memory.swap.current",
@@ -86,6 +92,7 @@ def cgroup_snapshot(root, name):
 
 def snapshot(proc, cgroup_root, groups):
     root = cgroup_root.resolve()
+    memory = selected_fields((proc / "meminfo").read_text(), HOST_MEMORY_FIELDS.values())
     return {
         "schema": SCHEMA,
         "boot_id": str(UUID((proc / "sys/kernel/random/boot_id").read_text().strip())),
@@ -93,7 +100,7 @@ def snapshot(proc, cgroup_root, groups):
         "monotonic_ns": time.monotonic_ns(),
         "host": {
             "swap_out_pages": selected_fields((proc / "vmstat").read_text(), ("pswpout",)).get("pswpout"),
-            "mem_available_kib": selected_fields((proc / "meminfo").read_text(), ("MemAvailable",)).get("MemAvailable"),
+            **{label: memory.get(field) for label, field in HOST_MEMORY_FIELDS.items()},
             "pressure": {kind: pressure(optional_text(proc / "pressure" / kind)) for kind in PRESSURE_RESOURCES},
         },
         "cgroups": {label: cgroup_snapshot(root, path) for label, path in groups.items()},
@@ -136,7 +143,7 @@ def compare(before, after):
         **report, "status": "ok", "elapsed_seconds": elapsed / 1e9,
         "host": {
             "swap_out_pages": delta(old["swap_out_pages"], new["swap_out_pages"], monotonic=True),
-            "mem_available_kib": delta(old["mem_available_kib"], new["mem_available_kib"]),
+            **{label: delta(old.get(label), new.get(label)) for label in HOST_MEMORY_FIELDS},
             "pressure_total_us": {
                 kind: {
                     level: delta(old_pressure[kind][level]["total_us"], new_pressure[kind][level]["total_us"],
