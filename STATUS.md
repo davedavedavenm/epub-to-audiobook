@@ -1,5 +1,16 @@
 # Project Status & Remaining Tasks
 
+## 18 December 2026 - Zorin Nano first-speech hold
+
+The patched Nano candidate again passed readiness and empty-input denial.
+First speech crossed its request deadline while the soft pacer was active.
+A separate diagnostic found Python packages first read during speech. The
+trace-driven working set fit the existing byte budget. Its guarded warm-up
+stopped before model launch when host swap-out increased. Nano remains on its
+original image. OmniVoice still requires 12 GiB of available RAM before a
+trial. The four package releases remain open.
+[Speech evidence and guard conditions](STARLETTE-REMEDIATION.md#late-18-december-nano-first-speech-gate).
+
 ## 18 December 2026 - Zorin file residency diagnostics
 
 The cache helper can now compare selected file ranges across launch, readiness

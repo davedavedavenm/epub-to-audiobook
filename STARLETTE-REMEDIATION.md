@@ -258,3 +258,75 @@ After all live acceptance checks succeed, persist both the verified image
 selection and this file in `COMPOSE_FILE`. If recovery is needed, restore the
 original file list and selector, recreate the original image, and verify its
 health, caller responses, preview, queue and unrelated container identities.
+
+### Late 18 December Nano first-speech gate
+
+At 22:48 UTC the exact patched Nano candidate had 343 MiB of selected Torch
+pages and 1,789 MiB of selected model pages absent. Its smaller runtime
+selection was resident. A fresh isolated run fit the existing warm-up
+budgets, verified both file groups jointly, then passed CPU readiness,
+voice availability, OpenAPI and HTTP 422 for empty input. The real first
+speech reached the request deadline without returning a WAV. The soft
+pacer paused and resumed the disposable 82 times. Full I/O pressure peaked
+at 2.55%, with no swap-out increase, memory limit events or OOM. The final
+pre-deadline sample recorded 174 MiB of additional SATA reads in 5,290 I/O
+operations since the first-speech marker, with zero recorded NVMe reads in
+that interval. The candidate's observed peak memory charge was 4.29 GiB
+against its 6 GiB cap. These readings locate the observed I/O in the
+first-speech interval on the shared Docker and cache device. They leave the
+individual paths unassigned.
+
+The original Nano kept its container identity, image, start time and restart
+count. The disposable was removed, the UI and worker returned CPU health 200, the
+preview hash and fleet identities matched, and the queue was unpaused and
+empty. The temporary ingress rule matched its accepted receipt. At 22:58
+UTC Zorin still had less than 12 GiB of available RAM, so OmniVoice remained
+below its separate admission threshold. The rollback and diagnostics are in
+the protected 18 December release receipts. No live engine switch followed.
+
+The isolated first-speech trace at 23:01 found 139 MiB of successful logical
+reads across 5,253 paths. Transformers accounted for about 66 MiB, followed by
+SymPy, SciPy, Pandas, Torch and Numba. The candidate also mapped the large
+checkpoint files for the first time during this request. `mmap` reports
+virtual ranges. The cgroup counters give the device I/O for the interval and
+the trace gives the file operations. Some temporary files and shared library
+mappings are outside the Python source warm-up. The diagnostic stopped at its
+short request deadline and removed the candidate. It exceeded the raw trace
+file size gate even though the tracer's shell had set a file-size limit. The
+candidate passed readiness and denial, and its result has no speech evidence.
+
+[The selector](scripts/audio_first_speech_files.py) accepts a private `strace`
+stream collected with `-f -y -s 0 -z` and a narrow file-read syscall filter. It
+emits only paths to selected Python source, bytecode and package metadata
+from successful reads with elided buffers. Prefer streaming directly to
+`select -` so the bounded parser can discard the rest without retaining a raw
+trace. It rejects over 16 MiB of input or 8,192 selected paths. In the exact
+candidate namespace, `manifest` checks the resolved root, file ownership,
+regular-file type and a page-rounded byte ceiling. Use the manifest with
+`audio_runtime_cache.py inspect` to establish a fresh cache deficit before
+warming. [strace file descriptor and string arguments](https://man7.org/linux/man-pages/man1/strace.1.html)
+
+The combined Python and Torch selection held 4,451 files and measured about
+447 MiB missing, inside the existing 550 MiB runtime allowance. The first
+attempt to warm it found that the private joint warmer held an open descriptor
+for each admitted input and ran out of descriptors before the server launched.
+The corrected protected runner records each admitted identity, reopens one
+file at a time and checks its identity before and after measuring or warming
+it. It keeps the cumulative 550 MiB and 175-second runtime allowance and the
+existing joint verification for the runtime and checkpoints. A local fixture
+processed 256 files under a 32-descriptor process limit and rejected a
+same-size inode replacement. Keep the first and same-container restart speech
+checks behind the existing host and queue gates before considering promotion.
+
+The corrected run entered the measured warm phase at 23:10 UTC. It processed
+2,701 file selections and reached the Torch CPU library. The original host
+guard stopped it after swap-out rose by 17 pages, before server launch, first
+speech or the same-container restart. Full I/O was 0.31% at the stop and
+memory full was 0.00%. The later sample establishes the system-wide swap-out
+event. It cannot attribute the write to a process. The private receipt
+retains the partial warm log, both swap counters, checksums and verified
+cleanup. The original Nano, UI and worker, fleet, queue, preview, selectors
+and ingress remained in place. Keep the release on hold until a fresh quiet
+baseline and focused residency measurement admit an isolated run that passes
+both speech checks with independent transcription. Prove its recovery and
+caller route before a guarded production switch.
