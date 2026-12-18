@@ -59,20 +59,14 @@ jobs:
           BOOK_FINDER_URL: https://bookfinder.example.test:8496
         run: |
           set -o pipefail
-          docker compose -f docker-compose.yml -f docker-compose.bookfinder-tls.yml config --format json |
-            python -c '
-          import json, sys
-          services = json.load(sys.stdin)["services"]
-          web = services["webapp"]
-          mount = next(v for v in web["volumes"] if v["target"] == "/run/bookfinder-tls")
-          assert mount["read_only"] and not mount["bind"]["create_host_path"]
-          assert mount["source"].endswith("/.secrets/bookfinder-tls")
-          assert web["environment"]["BOOK_FINDER_MTLS_REQUIRED"] == "1"
-          assert web["environment"]["BOOK_FINDER_TLS_CLIENT_KEY"] == "/run/bookfinder-tls/client.key"
-          assert not any(k.startswith("BOOK_FINDER_") for k in services["worker"]["environment"])
-          assert all(v["target"] != mount["target"] and v.get("source") != mount["source"]
-                     for v in services["worker"]["volumes"])
-          '
+          for deployment in base zorin; do
+            files=(-f docker-compose.yml)
+            if [[ "$deployment" == zorin ]]; then
+              files+=(-f docker-compose.override.yml -f docker-compose.zorin-audio.yml)
+            fi
+            docker compose --profile '*' "${files[@]}" -f docker-compose.bookfinder-tls.yml config --format json |
+              python scripts/check_book_finder_compose.py
+          done
 
   # Secret scan on every push/PR so a credential can never land silently.
   # The repo history contains scrubbed-but-once-present keys (e.g. archive/

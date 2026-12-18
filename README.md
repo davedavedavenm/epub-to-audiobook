@@ -374,6 +374,23 @@ certificate/key pair and explicit server trust. The worker receives no Book
 Finder environment entries or direct mount. Both services still have access
 to the existing Docker API proxy for render orchestration.
 
+The CI bind check renders both the base and Zorin Compose combinations with
+the opt-in enabled. It requires the dedicated read-only webapp bind, both TLS
+flags and the expected credential paths. It rejects Book Finder settings in
+other services and explicit host binds outside the webapp that overlap the
+credential directory, including a parent-directory bind. This check covers
+the declarative bind boundary. Keep the running UI on its current origin until
+the worker's Docker API use is isolated and verified separately.
+
+Normal local conversion starts a Python process inside the worker. Preserve
+state and log inspection, stop and cleanup by job container for legacy
+recovery, the fixed Kokoro restart, and the sampled ASR helper when enabled.
+The optional paid GPU manager has a separate SSH tunnel lifecycle for manually
+authorized instances. A scoped broker needs to distinguish those operations
+and confirm the worker cannot manage the credential-bearing UI. Prove the
+boundary with synthetic resource identities before testing the production
+opt-in.
+
 To require hybrid key exchange, configure the endpoint to enforce the
 intended TLS group and verify it with this client runtime.
 
