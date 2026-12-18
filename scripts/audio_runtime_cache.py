@@ -11,6 +11,7 @@ import struct
 import sys
 import time
 from pathlib import Path
+from runpy import run_path
 
 PAGE = mmap.PAGESIZE
 MIB = 1024**2
@@ -120,7 +121,13 @@ def valid_ranges(ranges, size):
         end = stop
 
 
-def inspect_files(files, roots, warm, budget, deadline):
+def inspect_files(files, roots, warm, budget, deadline, prefetch=False):
+    if prefetch:
+        # stdin is the guarded container entry point; the helper is a verified read-only bind.
+        helper = Path("/diag-read.py") if __file__ == "<stdin>" else Path(__file__).with_name(
+            "audio_runtime_readahead.py"
+        )
+        warm_pending = run_path(str(helper))["warm_pending"]
     for name, entry in sorted(files.items()):
         path = Path(name).resolve(strict=True)
         if not under_roots(path, roots):
@@ -146,15 +153,22 @@ def inspect_files(files, roots, warm, budget, deadline):
             if missing > budget:
                 raise RuntimeError(f"Bounded read budget would be exceeded: {path}")
             os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_RANDOM)
-            for offset, length in before:
-                wait_for_read(deadline)
-                start = time.monotonic()
-                if len(os.pread(fd, length, offset)) != length:
-                    raise EOFError(path)
-                time.sleep(max(0, length / (14 * MIB) - (time.monotonic() - start)))
+            if prefetch:
+                warm_pending(fd, before, budget, deadline, wait_for_read, 14 * MIB)
+                after_meta = os.fstat(fd)
+                if (after_meta.st_size, after_meta.st_mtime_ns) != (size, meta.st_mtime_ns):
+                    raise RuntimeError(f"Cache file changed during warming: {path}")
+            else:
+                for offset, length in before:
+                    wait_for_read(deadline)
+                    start = time.monotonic()
+                    if len(os.pread(fd, length, offset)) != length:
+                        raise EOFError(path)
+                    time.sleep(max(0, length / (14 * MIB) - (time.monotonic() - start)))
             budget -= missing
             after = sum(length for _, length in missing_ranges(current_residency(fd, size), ranges, size))
-            print(json.dumps({"file": name, "bytes_read": missing, "missing_after_bytes": after}), flush=True)
+            measured = "bytes_hinted" if prefetch else "bytes_read"
+            print(json.dumps({"file": name, measured: missing, "missing_after_bytes": after}), flush=True)
             if after:
                 raise RuntimeError(f"Warmed ranges did not remain resident: {path}")
 
@@ -169,7 +183,10 @@ def main():
     inputs.add_argument("--full-file", type=Path, action="append")
     parser.add_argument("--max-mib", type=int, default=1024)
     parser.add_argument("--seconds", type=int, default=180)
+    parser.add_argument("--prefetch", action="store_true", help="Use bounded advisory reads when warming")
     args = parser.parse_args()
+    if args.prefetch and args.mode != "warm":
+        parser.error("--prefetch requires warm")
     if args.max_mib <= 0 or args.seconds <= 0 or ((args.mode == "capture") != (args.pid is not None)):
         parser.error("Capture requires a PID. Inspect and warm require a manifest or explicit files and positive limits.")
     roots = [root.resolve(strict=True) for root in args.root]
@@ -192,7 +209,10 @@ def main():
             meta = path.stat()
             files[str(path)] = {"size": meta.st_size, "uid": meta.st_uid,
                                 "ranges": [(0, (meta.st_size + PAGE - 1) // PAGE)]}
-    inspect_files(files, roots, args.mode == "warm", args.max_mib * MIB, time.monotonic() + args.seconds)
+    inspect_files(
+        files, roots, args.mode == "warm", args.max_mib * MIB,
+        time.monotonic() + args.seconds, prefetch=args.prefetch,
+    )
 
 
 if __name__ == "__main__":
