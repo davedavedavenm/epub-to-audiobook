@@ -1,3 +1,5 @@
+import copy
+import json
 import mmap
 import os
 import sys
@@ -41,6 +43,96 @@ def test_manifest_rejects_wrong_owner_and_overlap(tmp_path):
         cache.inspect_files(files, [tmp_path], False, 0, 0)
     with pytest.raises(ValueError, match="nonoverlapping"):
         cache.valid_ranges([(0, 2), (1, 2)], 2 * cache.PAGE)
+
+
+def test_snapshot_and_compare_detect_pages_traded_at_equal_missing_bytes(tmp_path, monkeypatch, capsys):
+    page = cache.PAGE
+    library = tmp_path / "runtime.so"
+    library.write_bytes(bytes(3 * page))
+    checkpoint = tmp_path / "checkpoint"
+    checkpoint.write_bytes(bytes(page + 17))
+
+    def fail_io(*_args):
+        pytest.fail("A residency snapshot must not read or prefetch file contents")
+
+    monkeypatch.setattr(cache.os, "pread", fail_io)
+    monkeypatch.setattr(cache.os, "posix_fadvise", fail_io)
+    # Filename order is checkpoint then library. The checkpoint's partial page
+    # stays missing while two full library pages trade places in the cache.
+    vectors = iter([b"\x00\x00", b"\x00\x01\x01", b"\x01\x00", b"\x01\x00\x01"])
+    monkeypatch.setattr(cache, "current_residency", lambda *_args: next(vectors))
+    receipts = []
+    for phase in ["before", "after"]:
+        monkeypatch.setattr(sys, "argv", ["cache", "snapshot", "--root", str(tmp_path),
+                                         "--full-file", str(checkpoint), "--full-file", str(library)])
+        cache.main()
+        receipt = tmp_path / f"{phase}.json"
+        receipt.write_text(capsys.readouterr().out)
+        receipts.append(str(receipt))
+
+    monkeypatch.setattr(sys, "argv", ["cache", "compare", "--snapshots", *receipts])
+    cache.main()
+    assert json.loads(capsys.readouterr().out) == [
+        {"file": str(checkpoint), "missing_before_bytes": page + 17, "missing_after_bytes": 17,
+         "newly_resident_bytes": page, "newly_missing_bytes": 0},
+        {"file": str(library), "missing_before_bytes": page, "missing_after_bytes": page,
+         "newly_resident_bytes": page, "newly_missing_bytes": page},
+    ]
+
+
+@pytest.mark.parametrize("change,reason", [("boot", "same Linux boot"), ("order", "capture order"),
+                                            ("identity", "identity or selection"), ("ranges", "identity or selection"),
+                                            ("files", "files differ")])
+def test_compare_refuses_unmatched_or_replaced_inputs(change, reason):
+    before = {"format": cache.SNAPSHOT_FORMAT, "page_size": cache.PAGE, "boot_id": "test",
+              "started_ns": 10, "finished_ns": 12,
+              "files": {"/cache/runtime": {"identity": [1, 2, 0, cache.PAGE, 5, 6],
+                                           "selected": [[0, 1]], "missing": [[0, cache.PAGE]]}}}
+    after = copy.deepcopy(before)
+    after.update(started_ns=13, finished_ns=15)
+    if change == "boot":
+        after["boot_id"] = "rebooted"
+    elif change == "order":
+        after["started_ns"] = 11
+    elif change == "identity":
+        after["files"]["/cache/runtime"]["identity"][1] += 1
+    elif change == "ranges":
+        after["files"]["/cache/runtime"]["selected"] = [[0, 2]]
+    else:
+        after["files"] = {}
+    with pytest.raises(ValueError, match=reason):
+        cache.compare_snapshots(before, after)
+
+
+def test_snapshot_refuses_file_replaced_during_sampling(tmp_path, monkeypatch):
+    file = tmp_path / "runtime.bin"
+    file.write_bytes(bytes(cache.PAGE))
+    replacement = tmp_path / "new.bin"
+    replacement.write_bytes(bytes(cache.PAGE))
+    files = {str(file): {"size": cache.PAGE, "uid": os.geteuid(), "ranges": [(0, 1)]}}
+
+    def replace(*_args):
+        replacement.replace(file)
+        return b"\x00"
+
+    monkeypatch.setattr(cache, "current_residency", replace)
+    snapshot = {}
+    with pytest.raises(RuntimeError, match="changed during snapshot"):
+        cache.inspect_files(files, [tmp_path], False, 0, float("inf"), snapshot=snapshot)
+    assert snapshot == {}
+
+
+def test_snapshot_rejects_expired_deadline_without_sampling(tmp_path, monkeypatch):
+    def fail_sampling(*_args):
+        pytest.fail("Expired snapshot called mincore")
+
+    file = tmp_path / "runtime.bin"
+    file.write_bytes(bytes(cache.PAGE))
+    files = {str(file): {"size": cache.PAGE, "uid": os.geteuid(), "ranges": [(0, 1)]}}
+    monkeypatch.setattr(cache, "current_residency", fail_sampling)
+    with pytest.raises(TimeoutError, match="snapshot deadline expired"):
+        cache.inspect_files(files, [tmp_path], False, 0, 0, snapshot={})
+
 
 def test_readahead_keeps_gaps_and_drains_bounded_windows(tmp_path, monkeypatch):
     from types import SimpleNamespace

@@ -171,3 +171,62 @@ free swap. The latest Reverb test had stopped before readiness, and Zorin was
 below the 12 GiB available-RAM requirement for OmniVoice. The first-speech
 pacing draft had offline test evidence. Keep the existing admission and abort
 limits. [Placement audit and private receipt references](https://github.com/davedavedavenm/infra/blob/42faba8ee84d98f389634b1c62c5e7c78d36a20b/docs/audits/2026-12-18-zorin-placement.md#supervised-security-trials).
+
+## 18 December file-level cold-start profiling
+
+The protected 20:55 Reverb profile recorded 69,914,624 bytes in 3,204 reads
+charged to the Docker SATA device from launch to the final sample, and zero
+read bytes charged to the model bind device in that interval. The host swap-out
+guard stopped the disposable before readiness. The receipt
+`20261216-reverb-cold-start.J32Zt0OU` under `~/epub-audio-release-backups/`
+records the charged reads during runtime startup. Individual runtime file
+activity and the earlier live event remain unassigned.
+
+For the next approved isolated Nano test, take file residency snapshots after
+the exact image, cache files and guard have been verified. Use the same capped
+disposable and the same explicit file selection for the launch barrier,
+readiness and first speech. Take a checkpoint before any warming if the run
+includes a warming phase. Keep another snapshot after warming and immediately
+before server launch. Compare the first-speech checkpoint only after its
+bounded request returns. If a guard aborts, keep the last complete snapshot
+and the cgroup counters already captured. Give recovery precedence over any
+extra sample. Keep all receipts under the protected directory. Never drop
+caches to create a cold baseline.
+
+Run `snapshot` under the verified file owner inside the diagnostic namespace.
+Use the existing mapped-file manifest for runtime files such as Torch and
+select each pinned Nano checkpoint explicitly from the protected `RESUME.md`.
+Group the files by owner if their ownership differs. For example, run the first
+command at both checkpoints with `phase` set to `before-launch` and `after-ready`
+and `runtime_manifest` set to the verified manifest path.
+
+```bash
+python3 scripts/audio_runtime_cache.py snapshot --seconds 5 \
+  --root /usr/local/lib --manifest "$runtime_manifest" > "$receipt/runtime-$phase.json"
+python3 scripts/audio_runtime_cache.py compare --snapshots \
+  "$receipt/runtime-before-launch.json" "$receipt/runtime-after-ready.json" \
+  > "$receipt/runtime-launch-delta.json"
+```
+
+For model snapshots use `--root /data/hf/hub` and one `--full-file` per
+verified checkpoint. Keep a fresh paired [host memory receipt](#paired-memory-evidence)
+and candidate `io.stat` device counters alongside each stage. Keep the
+supervisor and its deadlines in force throughout profiling. The file-level
+profile reads residency metadata with `mincore` and reports each selected
+file's missing bytes at both checkpoints, the bytes that became resident and
+the bytes that became missing. These can change independently even if the
+total remains flat. A different boot, changed selection, different file
+identity or partial snapshot cannot produce a delta. Residency can change
+while other work runs, and the manifest covers only the selected ranges.
+Use large changes to choose what to investigate under the existing guard.
+Use candidate device counters for physical I/O and keep readiness, denial,
+transcription and rollback as separate release gates.
+[Linux mincore and ownership](https://github.com/torvalds/linux/blob/master/mm/mincore.c)
+· [Cgroup v2 I/O counters](https://docs.kernel.org/admin-guide/cgroup-v2.html#io-interface-files)
+
+At 22:29 UTC both 8 GiB swap files were active, with 9.48 GiB free and
+`vm.swappiness=10`. Available RAM was 11.42 GiB. The temporary ingress
+rule for 8004, 8006 and 8008 matched the accepted receipt. The four original
+engine images were healthy with zero restarts. Both the UI and worker passed
+health requests to Nano, Turbo and Reverb. Local health returned 200 on all
+three published ports. No engine trial or service change during this readback.

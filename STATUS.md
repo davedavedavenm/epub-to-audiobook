@@ -1,5 +1,14 @@
 # Project Status & Remaining Tasks
 
+## 18 December 2026 - Zorin file residency diagnostics
+
+The cache helper can now compare selected file ranges across launch, readiness
+and first speech. Use it with the existing device and host pressure counters
+for the next approved isolated Nano test. The 22:29 UTC readback confirmed
+both swaps, the temporary ingress restriction and healthy original engines.
+All four package updates still need verified live releases.
+[Diagnostic procedure and readback](STARLETTE-REMEDIATION.md#18-december-file-level-cold-start-profiling).
+
 ## 18 December 2026 - Zorin speech checks through 18:08 UTC
 
 Patched Nano passed independent transcription in isolation. Two live trials
