@@ -1,0 +1,14 @@
+# Opt-in for a guarded Nano release after verifying Zorin's backing devices.
+services:
+  chatterbox-nano:
+    blkio_config:
+      device_read_bps:
+        - path: /dev/sda
+          rate: 23068672
+        - path: /dev/nvme0n1
+          rate: 23068672
+      device_write_bps:
+        - path: /dev/sda
+          rate: 6291456
+        - path: /dev/nvme0n1
+          rate: 6291456

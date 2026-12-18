@@ -230,3 +230,31 @@ rule for 8004, 8006 and 8008 matched the accepted receipt. The four original
 engine images were healthy with zero restarts. Both the UI and worker passed
 health requests to Nano, Turbo and Reverb. Local health returned 200 on all
 three published ports. No engine trial or service change during this readback.
+
+### Candidate Nano I/O limits and rollback fixture
+
+The optional [Nano I/O overlay](docker-compose.zorin-nano-io.yml) applies the
+isolated probe's device limits to the candidate from container creation. It
+sets 22 MiB/s reads and 6 MiB/s writes on each of Zorin's two verified backing
+devices. Keep the overlay outside the normal Compose selection until a Nano
+release passes its live gates. Confirm the Docker storage is still on
+`/dev/sda1` and the root mount on `/dev/nvme0n1p2` before applying the limits to
+their whole devices. Keep the host pressure and swap-out guards active from
+before recreation. Docker daemon I/O during recreation is outside the
+candidate cgroup. [Compose device limits](https://docs.docker.com/reference/compose-file/container-spec/#blkio_config)
+
+An isolated Windows Docker fixture on Compose 5.8.1 verified both device caps
+in the named candidate's cgroup. Applying the original file restored its
+original memory, CPU, network and I/O configuration. A separate fixture
+service kept its container identity during both operations. The fixture used
+the workstation's device names and no model or production ports.
+
+For a supervised Nano attempt, resolve both configurations and verify that
+only Nano acquires the I/O settings. Use the original three Compose files and
+exact rollback tag for recovery. For the candidate, append this fourth file
+to those three and select the verified patched Nano tag. Confirm the actual
+candidate `io.max` along with startup, caller, denial and speech checks.
+After all live acceptance checks succeed, persist both the verified image
+selection and this file in `COMPOSE_FILE`. If recovery is needed, restore the
+original file list and selector, recreate the original image, and verify its
+health, caller responses, preview, queue and unrelated container identities.
