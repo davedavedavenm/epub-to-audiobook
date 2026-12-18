@@ -1,5 +1,18 @@
 # Project Status & Remaining Tasks
 
+## 18 December 2026 - Zorin speech checks through 18:08 UTC
+
+Patched Nano passed independent transcription in isolation. Two live trials
+hit the host I/O guard and restored the original image. Turbo passed
+readiness on retry but timed out during first speech. Reverb stopped before
+readiness, and OmniVoice was below its admission requirement. All four
+originals were healthy, and the temporary ingress restriction remained in
+effect. No replacement was accepted. [Engine and rollback evidence](STARLETTE-REMEDIATION.md#18-december-chatterbox-evidence-through-1808-utc).
+
+Synthetic cold-start tests exercised the existing Tontaube callers and
+supported testing a readiness wait before first speech. Production placement
+and routing are unchanged. [First-request rehearsal](tontaube/README.md#18-december-first-request-rehearsal).
+
 ## 17 December 2026 - Zorin dependency remediation and host guard
 
 Read back the four live Starlette versions. Nano and Turbo use 0.52.1, OmniVoice uses 0.46.2, and Reverb uses 0.47.3. The staged images carry the compatible framework updates. Reverb's morning canary reached its runtime warm deadline. The evening Nano canary warmed Torch and its first model file, then stopped when host swap-out rose by 242 pages. Exact original container, caller, preview and queue checks passed. All four still require a fully verified release. [Cache and swap evidence](STARLETTE-REMEDIATION.md#17-december-cache-diagnostics).
@@ -10,14 +23,14 @@ Added a read-only before-and-after collector for host pressure, swap-out and sel
 
 Zorin’s Kokoro service runs Starlette 1.7.0 on image `0a7552c5d0b1`. The isolated and live requests produced valid speech, and offline transcription matched the input in both.
 The live service preserved the accepted preview, mounts and ports, and returned healthy with zero restarts. The Zorin Compose overlay selects the verified local image for subsequent deployments.
-Reverb, OmniVoice, Nano and Turbo still need a real-speech gate. [Release and rollback evidence](STARLETTE-REMEDIATION.md#16-december-kokoro-release).
+Reverb, OmniVoice, Nano and Turbo remained on their original images at this checkpoint. [Release and rollback evidence](STARLETTE-REMEDIATION.md#16-december-kokoro-release).
 
 
 ## 15 December 2026 - Remaining Zorin Starlette candidates
 
 Five isolated candidate images are staged for Reverb, OmniVoice, Kokoro, Chatterbox Nano and Chatterbox Turbo.
 OmniVoice passed the API checks. Bounded starts for Reverb, OmniVoice and Kokoro stopped at the host I/O gate.
-Both Chatterbox builds passed dependency checks. Health, speech and rollout remain open for both.
+Both Chatterbox builds passed dependency checks. This round did not verify their live speech or rollout.
 The [rebuild and rollout record](STARLETTE-REMEDIATION.md) contains exact image IDs, dependency pins and verification gates.
 
 ## 15 December 2026 - Four additional engine candidates

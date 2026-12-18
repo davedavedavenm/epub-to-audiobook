@@ -25,3 +25,21 @@ docker run --rm \
 - `GET /v1/audio/voices` responds with `tontaube_marcus_audition` once all native models load. While loading or after a failure it responds with HTTP 503.
 - `POST /v1/audio/speech` accepts the stock voice ID, English input prepared by the Studio, `response_format` of `mp3` or `wav`, and stock speed `1.0`. Synthesis uses the audition's audiobook style and seed 42 with the verbalizer disabled.
 - The adapter permits one active synthesis request. Keep caller request timeouts at 900 seconds for bounded Studio chunks and the approved preview.
+
+## 18 December first-request rehearsal
+
+The existing Studio and worker callers were exercised against the adapter
+contract using synthetic HTTP responses and a simulated clock. The cold Studio
+returned HTTP 409 without submitting a job. The worker sent one synthesis POST
+and received a bare HTTP 503, which did not trigger its retry path. Waiting for
+readiness first sent exactly one request at simulated delays of 80 and 165
+seconds. The passage, Marcus narrator, WAV format, seed 42 and existing
+15-second connect and 900-second read timeouts were preserved. A 120-second
+cap against the longer wait and a 180-second cap against a service that never
+became ready led to zero synthesis requests and preserved the selected voice.
+
+Ten native prediction calls were logged while the Studio job queue was empty.
+A future owner-only on-demand trial must cover direct calls as well as queued
+jobs. Verify a real first sentence, the single synthesis slot and rollback
+before switching routes. The rehearsal exercised callers without starting the
+model or changing production. [Zorin placement and lifecycle evidence](https://github.com/davedavedavenm/infra/blob/42faba8ee84d98f389634b1c62c5e7c78d36a20b/docs/audits/2026-12-18-zorin-placement.md#voice-lifecycle).

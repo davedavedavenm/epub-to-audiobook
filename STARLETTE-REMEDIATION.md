@@ -52,7 +52,7 @@ For each base separately, install the three framework wheels above and `gradio==
 
 ## Runtime evidence and rollout gates
 
-OmniVoice reached health and OpenAPI with six available voices and rejected an empty speech request with 422 on the staged image. Model import crossed the 3% full I/O guard at 3.59% before returning audio. Kokoro verified its upgraded framework and existing files, then still crossed the same guard after a paced model and library warm-up and a quarter-core start. Reverb's existing candidate also stopped during its bounded start. Neither Chatterbox image has passed a speech test. No replacement has a new real-speech transcript.
+OmniVoice reached health and OpenAPI with six available voices and rejected an empty speech request with 422 on the staged image. Model import crossed the 3% full I/O guard at 3.59% before returning audio. Kokoro verified its upgraded framework and existing files, then still crossed the same guard after a paced model and library warm-up and a quarter-core start. Reverb's existing candidate also stopped during its bounded start. Neither Chatterbox image produced speech in these initial trials. See the [18 December results](#18-december-chatterbox-evidence-through-1808-utc) for the later speech and rollout outcomes.
 
 Disposable test and warm-up containers were removed. Prepared Dockerfile inputs, pressure logs and image tags remain available under `/tmp/zorin-starlette-work.s9vUp4qQ` and `/tmp/zorin-starlette-speech.*` on Zorin from this session. The UI returned HTTP 200 after each stop. Keep further runs serial and staged off Zorin where possible. Before activating on Zorin, require an idle render lane, quiet I/O and memory, the original pressure and health guards, the exact published or local image ID, usable speech checked against its input, the existing preview hash checks and prepared rollback.
 
@@ -90,7 +90,7 @@ Run `warm` only within the supervised, capped disposable container, using the sa
 
 ### Nano isolated run
 
-At 20:09 UTC the exact staged Nano image `b9443037cfe` started a network-isolated process with a 0.5-core budget, 6 GiB memory, zero container swap and device read limits of 22 MiB/s. The new reader warmed 425,828,185 missing Torch CPU bytes and 27,854,993 missing Torch Python bytes in 44 seconds. Its first model file then reached full residency after reading 869,899,204 missing bytes. At 20:15:07 the host swap-out guard stopped the run during the second model file. The system counter rose from 7,095,097 to 7,095,339 pages. Peak host full I/O avg10 was 0.77%, and memory full was 0.00% at the stop. Candidate readiness, the invalid speech request and transcription remain pending.
+At 20:09 UTC the exact staged Nano image `b9443037cfe` started a network-isolated process with a 0.5-core budget, 6 GiB memory, zero container swap and device read limits of 22 MiB/s. The new reader warmed 425,828,185 missing Torch CPU bytes and 27,854,993 missing Torch Python bytes in 44 seconds. Its first model file then reached full residency after reading 869,899,204 missing bytes. At 20:15:07 the host swap-out guard stopped the run during the second model file. The system counter rose from 7,095,097 to 7,095,339 pages. Peak host full I/O avg10 was 0.77%, and memory full was 0.00% at the stop. The run stopped before readiness, the invalid speech request and transcription.
 
 The disposable was removed. The original Nano container ID, image, start time and zero restarts matched the baseline. Both the running UI and worker reached its Nano CPU health route with HTTP 200. The preview hash and other running IDs matched, and the queue remained unpaused and empty. `20261217-nano-canary.PwtbKC3h` under `~/epub-audio-release-backups/` holds the receipt. The shell's exit trap wrote a footer through the warm-stage stdout redirection after the initial receipt checksum, affecting one file. The original checksum and a verified `settled.sha256` are both preserved. The exact shell and manifests are in `20261217-audio-targeted.AJweIc64`. For a later guarded run, send the exit footer to an independent output descriptor and verify child output has stopped before hashing.
 
@@ -132,7 +132,7 @@ The largest measured swap charges at 06:49 were Ollama (2,130 MiB), Tontaube (1,
 
 Locally, Python 3.12 with FastAPI 0.168.1, Starlette 1.10.0, OpenTelemetry API 1.46.1 and the staged Chatterbox Gradio pins passed the [four tracked wrapper tests](tests/test_speech_wrapper_api.py). Each returned 200 for health, the selected voice and OpenAPI, 422 for missing input, and exactly the synthetic WAV samples supplied by a model double. The Chatterbox tests use the tracked wrapper in both modes. Release images retain separate deployed wrappers. The synthetic test exercises framework compatibility without model weights, a listener or Zorin access.
 
-Reverb remains the first candidate for a future isolated startup when measured headroom supports it. It has the smallest documented checkpoint set and a verified transcript for SHA-256 `d0d291fbc27805d585bea06b36971ceef9026698dbb0991798998cc53252093d`. An exact WAV match can use that transcript without transferring audio. A different digest needs independent speech verification. A quiet baseline can precede sudden host pressure, so sample available RAM, free swap and the existing pressure gates again immediately before starting any candidate. Use the protected `20261216-pending-audio/RESUME.md`, exact local image tags, owner checks and a fresh paired receipt. Keep the guard active through cold-to-ready startup and real speech. Nano, Turbo and OmniVoice still require an offline transcript for their own generated speech.
+The morning review selected Reverb as the first candidate for another isolated startup when measured headroom supported it. It has the smallest documented checkpoint set and a verified transcript for SHA-256 `d0d291fbc27805d585bea06b36971ceef9026698dbb0991798998cc53252093d`. An exact WAV match can use that transcript without transferring audio. A different digest needs independent speech verification. A quiet baseline can precede sudden host pressure, so sample available RAM, free swap and the existing pressure gates again immediately before starting any candidate. Use the protected `20261216-pending-audio/RESUME.md`, exact local image tags, owner checks and a fresh paired receipt. Keep the guard active through cold-to-ready startup and real speech. Each engine needs an independent transcript for its own generated speech before promotion.
 
 Each later deployment needs its own approved release, fresh rollback receipt and caller, preview, queue, configuration and unrelated identity checks. Reverb's prior live recreation tripped the guard, and its cold startup path remains unproved. At 07:05 UTC the [temporary Zorin ingress restriction](https://github.com/davedavedavenm/zorin/blob/204c22ab380c489d31df44e598d65630aafc2c31/changelog/2026-12-18.md) denied inbound LAN IPv4 and IPv6 traffic to the three host-published speech ports and retained local and Docker access. The four live images still carry the affected packages. The host firewall table is temporary and does not persist after reboot.
 
@@ -145,3 +145,29 @@ The helper advises only missing spans already selected by the manifest or explic
 The 17:18–17:23 UTC exact-image diagnostic on Zorin used a half-core CPU quota, 6 GiB memory, zero candidate swap and 14 MiB/s read limits on SATA and NVMe. The Torch stage finished in 36 seconds, with 332,985,792 bytes hinted for `libtorch_cpu.so`. Both model files reached full residency in one round after 83 seconds and 1,052.71 MiB of hints. Host full I/O pressure peaked at 1.70%. Host swap-out remained at 7,263,238 pages through the test. Startup hit the diagnostic deadline during the Transformers model-source scan, before readiness or speech. The protected receipt is `20261216-pending-audio/20261217-reverb-paced-start.Zmp5At2A`. Serving, fleet, caller and preview evidence matched. The supervised wrapper restored `vm.swappiness` to 10 and read back the value after cleanup. [Transformers 5.24.0 import scan](https://github.com/huggingface/transformers/blob/v5.24.0/src/transformers/utils/import_utils.py#L2955-L2980)
 
 At 17:27 UTC, the follow-up reached the startup barrier in 28 seconds. Its scoped source manifest checked 1,690 Transformers model files covering 39,182,336 page-rounded bytes. They were already resident and required zero additional hints. Startup exceeded the 25-second pressure-pause budget and the diagnostic stopped at 17:28 UTC. The supervised wrapper again restored the original swappiness. Both diagnostics left the serving Reverb image in place. Follow the readiness and real-speech gates before any live switch.
+
+## 18 December Chatterbox evidence through 18:08 UTC
+
+**Nano.** Isolated receipt `RxylKo9C` passed readiness, exact voice, OpenAPI,
+empty-input HTTP 422, HTTP 200 WAV, and caller and cleanup checks. Independent
+offline transcription matched all eight words of the 2.88-second sample.
+Live trials `bnjFdNp8` and `YYUOSjdt` hit 5.12% full host I/O during recreation
+and 5.38% during first speech after patched health passed, respectively. Both
+guarded rollbacks restored the original image, preview, UI and worker health,
+and the open, empty queue. Nano passed isolated speech. The live release was
+never accepted.
+
+**Turbo.** Receipt `efCtefmr` passed the joint runtime and model residency
+check, then missed the readiness deadline. The shared exception text said
+Nano, but the exact candidate image was Turbo. The warm retry `bI6YMnSz` needed
+zero additional model bytes and passed health, voice, framework and
+invalid-input HTTP 422 checks. First speech still timed out at 235 seconds
+under pacing. Turbo was never switched live.
+
+At 18:08 UTC the four original images were healthy with zero restarts on their
+current containers. The temporary ingress restriction still matched its
+accepted rules. Zorin had restored `vm.swappiness` to 10 and had 9,710 MiB
+free swap. The latest Reverb test had stopped before readiness, and Zorin was
+below the 12 GiB available-RAM requirement for OmniVoice. The first-speech
+pacing draft had offline test evidence. Keep the existing admission and abort
+limits. [Placement audit and private receipt references](https://github.com/davedavedavenm/infra/blob/42faba8ee84d98f389634b1c62c5e7c78d36a20b/docs/audits/2026-12-18-zorin-placement.md#supervised-security-trials).
