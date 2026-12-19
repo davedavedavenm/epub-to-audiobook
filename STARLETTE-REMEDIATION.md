@@ -330,3 +330,66 @@ and ingress remained in place. Keep the release on hold until a fresh quiet
 baseline and focused residency measurement admit an isolated run that passes
 both speech checks with independent transcription. Prove its recovery and
 caller route before a guarded production switch.
+
+## 19 December first-speech pacing receipts
+
+The [OmniVoice isolated run](https://github.com/davedavedavenm/zorin/blob/c86e08af00c1235cc16a8856fcc452fb6f1c8217/changelog/2026-12-19.md)
+passed joint residency and the API checks. The hard guard stopped first speech
+at 3.14% host full I/O pressure. Host swap-out stayed flat. The disposable was
+removed and the original engine and callers remained healthy. No WAV was
+accepted and the restart and live promotion gates remain open.
+
+[The offline receipt analyzer](scripts/audio_pacing_evidence.py) reads only the
+stage, pacer and optional guard-stop logs. It emits aggregate timing and
+counter changes. Verify the selected files against the protected receipt
+checksums before analyzing them. For OmniVoice, use the protected receipt
+`20261218-omnivoice-canary.kKSoxZBo` and its actual guard marker.
+
+```bash
+python3 scripts/audio_pacing_evidence.py "$receipt/stages.log" "$receipt/pace.log" \
+  --guard-stop "$receipt/omnivoice-targeted.guard-stop"
+```
+
+Compare `speech` to the first `speech-complete` marker or an earlier guard
+stop. Where neither exists, the output stops at the final pacer record and
+the actual phase length is unknown. Pacer and guard-stop timestamps record
+whole seconds. The paused and unpaused figures use those second labels, with
+bounds for the clock resolution inside the reported observation window.
+Unpaused wall time includes time spent waiting for
+I/O or CPU scheduling. Disk counters are whole-host device reads between the
+first and last samples whose logged seconds fall entirely inside the observed
+window. The analyzer omits a disk delta when counters decrease or the device
+list changes. [Linux pressure accounting](https://docs.kernel.org/accounting/psi.html) · [Block statistics units](https://www.kernel.org/doc/html/latest/block/stat.html)
+
+| Evidence | Observed seconds | Paused estimate and range, seconds | Unpaused estimate, seconds | In-window pauses | Host SATA / NVMe reads, MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| OmniVoice guard stop `kKSoxZBo` | 178.0 | 163.0 [129.0–178.0] | 15.0 | 35 | 139.1 / 0.52 |
+| Nano timeout `iOOc3SH6`, pacer end only | 242.9 | 214.9 [177.0–242.9] | 28.0 | 41 | 171.6 / 23.89 |
+| Turbo timeout `bI6YMnSz`, pacer end only | 235.6 | 233.6 [197.0–235.6] | 2.0 | 36 | 153.2 / 0.26 |
+| Nano successful isolated speech `RxylKo9C` | 48.6 | 1.0 [0.0–2.0] | 47.6 | 1 | 0.04 / 0.50 |
+
+The successful Nano phase lasted 50.3 seconds and the pacer ended 1.7 seconds
+before the completion marker. The compared disk samples span 1.0–177.0 seconds
+from the OmniVoice speech marker and are at most two seconds apart in all four
+receipts. Reverb's retained successful isolated receipt lacks a paired speech
+stage marker, and its cold-start profile ended before speech.
+
+On OmniVoice, 75 of 163 adjacent summary pairs repeated all displayed PSI
+values. Twenty same-second resume-to-pause pairs repeated the displayed I/O
+values. All 35 interior pauses logged full I/O below 1% and a fresh stall
+delta of at least 18 ms. Turbo recorded 35 same-second resume-to-pause pairs
+with unchanged displayed I/O, and the later Nano timeout recorded 18. Rounded
+averages can repeat while the cumulative stall counter moves. These receipts
+support measuring the pause decisions and block I/O in the same time base.
+They leave worker attribution and completion time at a different pacing
+policy unmeasured.
+
+For the next approved isolated test, record monotonic timestamps for request
+start, every pause and resume, and request end or guard stop. Capture both the
+displayed pressure and cumulative stall delta used for each decision. Pair
+candidate `io.stat` and owner-verified file residency before server start,
+before first speech, and immediately after speech or at the last safe sample
+on abort. Use an offline replay to distinguish repeated display values from
+new stall activity. Keep the existing hard pressure, swap-out, queue and UI
+guards and request deadlines. Require a material startup or capacity change
+before another test, then verify speech and same-container restart separately.
