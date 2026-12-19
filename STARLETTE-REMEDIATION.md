@@ -393,3 +393,56 @@ on abort. Use an offline replay to distinguish repeated display values from
 new stall activity. Keep the existing hard pressure, swap-out, queue and UI
 guards and request deadlines. Require a material startup or capacity change
 before another test, then verify speech and same-container restart separately.
+
+### Monotonic pressure replay
+
+[The speech I/O recorder](scripts/audio_pacing_io_evidence.py) pairs the
+existing guard's full I/O PSI counters with the disposable container's
+cgroup v2 read bytes and operations. The original polling interval also
+includes time spent in UI checks and Docker calls. Record the actual
+monotonic request start and end, the time of each PSI reading and both the
+invocation and successful acknowledgement of each pause and resume.
+
+In a future approved isolated run, use one clock and one recorder. Start
+the observed first speech with the disposable confirmed running. Write
+JSON lines to the protected receipt using `request_start`, `request_end` or
+`guard_stop`, `pause_begin`, `pause_ack`, `resume_begin` and `resume_ack`.
+Each boundary record carries a monotonic timestamp in the `ns` field.
+Use `sample(verified_cgroup_path, measured_ns, host_full_total_us)` for
+counter records. Keep the current hard and soft guard checks and all
+startup, pressure and recovery deadlines. Collect only while the exact
+cgroup exists and stop collection if the runner needs to recover.
+
+```bash
+python -B scripts/audio_pacing_io_evidence.py "$receipt/speech-io.jsonl"
+python -B -m pytest -p no:cacheprovider tests/test_audio_pacing_io_evidence.py
+```
+
+The replay marks windows that overlap a control operation, reports the
+delay between the host PSI and cgroup measurements, and leaves disk deltas
+unavailable for missing, changed or reset counters. The fixture distinguishes
+18 ms of full host stall over a 120 ms running window and over a 365 ms
+window overlapping resume. Only the running window in that fixture gained
+candidate reads. A real stall can include I/O charged to another cgroup.
+A read-only ThinkPad check on 19 December read one device in the existing
+Docker service cgroup twice, 158 ms apart. It recorded zero new read
+bytes and at most 7.35 ms sample acquisition skew. A second read-only
+check resolved an existing container's cgroup from its verified PID and
+observed one device 151 ms apart. It recorded no new device reads and at
+most 0.49 ms acquisition skew. The user login
+cgroup had no readable counter file and produced no result. Each engine
+still needs its own synthesized speech and restart proof.
+
+Use the selected speech-path files to narrow the next storage comparison.
+The earlier Reverb profile charged about 66.7 MiB to Docker's SATA device
+and zero to the NVMe model mount before readiness. Nano charged about
+174 MiB in 5,290 SATA operations after speech began. On a separate host
+with adequate memory, compare the exact same image and checkpoints with
+the image and package layers on two measured storage paths. Keep the
+checkpoint location fixed. Pair the existing file-residency checkpoints
+with the recorder and inspect the touched Python modules, libraries and
+checkpoints before and after the request. An intentional cache reset
+would disturb workloads. Use a freshly prepared isolated environment and
+report the measured starting residency. Require the same voice, usable
+speech and restart under the unchanged test controls in each arm before
+considering any change to Zorin storage or startup.
