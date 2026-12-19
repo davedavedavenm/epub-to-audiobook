@@ -433,6 +433,14 @@ most 0.49 ms acquisition skew. The user login
 cgroup had no readable counter file and produced no result. Each engine
 still needs its own synthesized speech and restart proof.
 
+The live Nano cgroup returned a device-only `io.stat` row for `259:0`
+beside a complete row for `8:0`. The recorder skips device-only rows and
+requires at least one device with both read counters. A populated row with
+missing or invalid read counters invalidates the sample. If a device gains
+or loses counters between samples, the I/O delta is unavailable for that
+interval. The regression tests reproduce the Nano readback and cover the
+failure cases. [Linux cgroup I/O format](https://docs.kernel.org/admin-guide/cgroup-v2.html#io-interface-files)
+
 Use the selected speech-path files to narrow the next storage comparison.
 The earlier Reverb profile charged about 66.7 MiB to Docker's SATA device
 and zero to the NVMe model mount before readiness. Nano charged about

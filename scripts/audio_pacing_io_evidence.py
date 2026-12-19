@@ -7,6 +7,8 @@ import re
 from time import monotonic_ns
 
 MAX_RECEIPT = 2 * 1024**2
+DEVICE_NUMBER = re.compile(r"[0-9]+:[0-9]+")
+READ_COUNTERS = ("rbytes", "rios")
 
 
 def sample(cgroup, measured_ns, host_full_us):
@@ -14,10 +16,25 @@ def sample(cgroup, measured_ns, host_full_us):
     start = monotonic_ns()
     identity = cgroup.stat()
     devices = {}
+    seen = set()
     for line in (cgroup / "io.stat").read_text(encoding="ascii").splitlines():
-        device, *items = line.split()
+        row = line.split()
+        if not row:
+            continue
+        device, *items = row
+        if not DEVICE_NUMBER.fullmatch(device) or device in seen:
+            raise ValueError("Invalid or duplicate cgroup device identifier")
+        seen.add(device)
+        if not items:
+            continue
         fields = dict(item.split("=", 1) for item in items)
-        devices[device] = {key: int(fields[key]) for key in ("rbytes", "rios")}
+        if len(fields) != len(items) or "" in fields or "" in fields.values():
+            raise ValueError("Invalid or duplicate cgroup I/O field")
+        if not all(re.fullmatch(r"[0-9]+", fields.get(key, "")) for key in READ_COUNTERS):
+            raise ValueError("Missing or invalid cgroup read counters")
+        devices[device] = {key: int(fields[key]) for key in READ_COUNTERS}
+    if not devices:
+        raise ValueError("No usable cgroup read counters")
     after = cgroup.stat()
     if (identity.st_dev, identity.st_ino) != (after.st_dev, after.st_ino):
         raise ValueError("Candidate cgroup identity changed during capture")
@@ -38,9 +55,13 @@ def counter_delta(before, after):
         return None
     delta = {}
     for device, counters in before.items():
-        if not re.fullmatch(r"[0-9]+:[0-9]+", device):
+        if not DEVICE_NUMBER.fullmatch(device):
             raise ValueError("Invalid cgroup device identifier")
-        pair = {key: after[device][key] - counters[key] for key in ("rbytes", "rios")}
+        current = after[device]
+        if any(type(values.get(key)) is not int or values[key] < 0
+               for values in (counters, current) for key in READ_COUNTERS):
+            return None
+        pair = {key: current[key] - counters[key] for key in READ_COUNTERS}
         if min(pair.values()) < 0:
             return None
         delta[device] = pair

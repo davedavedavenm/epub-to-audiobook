@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 from time import monotonic_ns
 from unittest import main, TestCase
 
-from scripts.audio_pacing_io_evidence import classify, sample
+from scripts.audio_pacing_io_evidence import classify, counter_delta, sample
 
 
 def row(event, ms, **fields):
@@ -47,6 +47,13 @@ class ReplayTest(TestCase):
         events[-2] = snap(885, 106_000, 0)
         self.assertIsNone(classify(events)["windows"][-1]["cgroup_io"])
 
+    def test_incomplete_or_invalid_receipt_counters_are_unavailable(self):
+        events = self.fixture()
+        for counters in ({"rbytes": 8192}, {"rbytes": -1, "rios": 2}, {"rbytes": 8192, "rios": True}):
+            with self.subTest(counters=counters):
+                events[-2]["devices"] = {"8:0": counters}
+                self.assertIsNone(classify(events)["windows"][-1]["cgroup_io"])
+
     def test_rejects_replacement_and_non_monotonic_evidence(self):
         events = self.fixture()
         events[-2] = snap(885, 106_000, 8192, group=32)
@@ -81,6 +88,47 @@ class ReplayTest(TestCase):
         self.assertLessEqual(result["ns"], result["read_begin_ns"])
         self.assertLessEqual(result["read_begin_ns"], result["read_end_ns"])
 
+    def test_reads_counted_devices_beside_a_counterless_device(self):
+        with TemporaryDirectory() as tmp:
+            cgroup = Path(tmp)
+            (cgroup / "io.stat").write_text(
+                "259:0 \n8:0 rbytes=2509873152 wbytes=2920448 rios=25585 wios=71 dbytes=0 dios=0\n",
+                encoding="ascii",
+            )
+            result = sample(cgroup, monotonic_ns(), 99)
+        self.assertEqual(result["devices"], {"8:0": {"rbytes": 2509873152, "rios": 25585}})
+
+    def test_lost_read_counters_are_not_counted_as_zero(self):
+        with TemporaryDirectory() as tmp:
+            cgroup = Path(tmp)
+            stats = cgroup / "io.stat"
+            stats.write_text("259:0 rbytes=0 rios=0\n8:0 rbytes=4096 rios=1\n", encoding="ascii")
+            before = sample(cgroup, monotonic_ns(), 99)
+            stats.write_text("259:0 \n8:0 rbytes=8192 rios=2\n", encoding="ascii")
+            after = sample(cgroup, monotonic_ns(), 100)
+        self.assertIn("259:0", before["devices"])
+        self.assertNotIn("259:0", after["devices"])
+        self.assertIsNone(counter_delta(before["devices"], after["devices"]))
+
+    def test_rejects_partial_or_invalid_read_counters(self):
+        with TemporaryDirectory() as tmp:
+            cgroup = Path(tmp)
+            stats = cgroup / "io.stat"
+            for row in ("259:0 rbytes=4096", "259:0 wbytes=0", "259:0 rbytes=-1 rios=1"):
+                with self.subTest(row=row):
+                    stats.write_text(row + "\n8:0 rbytes=0 rios=0\n", encoding="ascii")
+                    with self.assertRaisesRegex(ValueError, "Missing or invalid cgroup read counters"):
+                        sample(cgroup, monotonic_ns(), 0)
+
+    def test_rejects_empty_or_counterless_measurement(self):
+        with TemporaryDirectory() as tmp:
+            cgroup = Path(tmp)
+            stats = cgroup / "io.stat"
+            for content in ("", "259:0 \n"):
+                with self.subTest(content=content):
+                    stats.write_text(content, encoding="ascii")
+                    with self.assertRaisesRegex(ValueError, "No usable cgroup read counters"):
+                        sample(cgroup, monotonic_ns(), 0)
 
     def test_missing_cgroup_counter_is_unavailable(self):
         with TemporaryDirectory() as tmp:
