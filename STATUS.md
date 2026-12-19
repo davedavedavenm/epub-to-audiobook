@@ -1,5 +1,15 @@
 # Project Status & Remaining Tasks
 
+## 19 December 2026 - Zorin speech pacing diagnosis
+
+The read-only recorder pairs the guard's monotonic pressure measurements
+with Docker pause and resume acknowledgements and cgroup disk counters.
+The synthetic replay distinguishes steady running intervals from control
+overlap. A ThinkPad container-scope observation verified the Linux reader
+without starting an engine. Nano, Turbo, OmniVoice and
+Reverb still require verified candidate speech, restart and live release.
+[Recorder procedure and storage comparison](STARLETTE-REMEDIATION.md#monotonic-pressure-replay).
+
 ## 18 December 2026 - Zorin Nano first-speech hold
 
 The patched Nano candidate again passed readiness and empty-input denial.
