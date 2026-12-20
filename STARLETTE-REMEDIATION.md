@@ -146,6 +146,53 @@ The 17:18–17:23 UTC exact-image diagnostic on Zorin used a half-core CPU quota
 
 At 17:27 UTC, the follow-up reached the startup barrier in 28 seconds. Its scoped source manifest checked 1,690 Transformers model files covering 39,182,336 page-rounded bytes. They were already resident and required zero additional hints. Startup exceeded the 25-second pressure-pause budget and the diagnostic stopped at 17:28 UTC. The supervised wrapper again restored the original swappiness. Both diagnostics left the serving Reverb image in place. Follow the readiness and real-speech gates before any live switch.
 
+### Offline Reverb startup candidate
+
+The [optional derived image](reverb/Dockerfile.zorin-startup) builds the
+Transformers lazy model import index from the installed 5.24.0 package. It
+checks the version and the published wheel's import utility source before
+writing into the disposable build layer. Both the top-level library import
+and the models initializer load the resulting index without scanning the
+whole models tree. Nested model families still use their normal import path.
+The build checks package consistency and imports Reverb as its normal user
+with networking disabled. The same Reverb source, INT8 checkpoint, codec,
+stock narrator and API settings come from the verified staged image.
+[Transformers wheel and provenance](https://pypi.org/project/transformers/5.24.0/#files)
+· [Lazy import registration](https://huggingface.co/docs/transformers/en/internal/import_utils)
+· [Docker build layers](https://docs.docker.com/reference/dockerfile/#run)
+
+With the published wheel verified by SHA-256, a Windows Python 3.13 fixture
+denied network calls and loaded the two model indexes in fresh processes.
+Logical reads fell from 3,410 Python file opens across 1,698 model source
+paths to 14 opens across 13 paths on both candidate starts. The two indexes
+and the AutoConfig, Higgs Audio V2 tokenizer and Qwen3 configuration classes
+matched. A missing index failed at import, and a second build over already
+modified source was denied. Restoring the unmodified wheel source restored
+the original index and counts. These are file-open counts. Zorin device
+traffic, pressure, model load and speech still need measurement.
+
+Build on a separate Docker host with the staged base already imported from
+a verified copy. Keep a distinct candidate tag. From the repository root:
+
+```bash
+base=epub-to-audiobook-reverb:54a123f-canary
+expected=sha256:9ac5808583ad253ace808a18b09fd138f0875f0a993796dd76f3dcb591932099
+test "$(docker image inspect --format '{{.Id}}' "$base")" = "$expected" || exit 1
+docker build --pull=false --network none \
+  --build-arg REVERB_BASE_IMAGE="$base" -f reverb/Dockerfile.zorin-startup \
+  -t local/epub-reverb:starlette-import-index-canary reverb
+```
+
+Record the new image ID and profile its selected runtime files off Zorin.
+Use that image's own working set for any later approved isolated rehearsal.
+Keep the existing admission, device and pressure gates, pinned checkpoint
+verification and deadlines. Require real WAV and matching transcription
+after both first start and same-container restart. Verify recovery by
+selecting the preserved original image and configuration. For an isolated
+failure, remove the disposable and verify the original instance, callers,
+preview and queue before considering further work. Keep this derived tag
+out of normal Compose selection during evaluation.
+
 ## 18 December Chatterbox evidence through 18:08 UTC
 
 **Nano.** Isolated receipt `RxylKo9C` passed readiness, exact voice, OpenAPI,

@@ -1,0 +1,9 @@
+# Derived image for an offline Reverb startup experiment.
+ARG REVERB_BASE_IMAGE=epub-to-audiobook-reverb:54a123f-canary
+FROM ${REVERB_BASE_IMAGE}
+
+USER root
+RUN --network=none --mount=type=bind,source=freeze_transformers_models.py,target=/tmp/freeze_transformers_models.py \
+    python -I -B /tmp/freeze_transformers_models.py && python -m pip check
+USER appuser
+RUN --network=none python -I -B -c "from reverb_tts import TTS"
