@@ -2197,9 +2197,10 @@ Deepgram Aura-2 is integrated as a first-class cloud TTS engine via `tts-proxy`:
 
 ## Chatterbox local image selection on Zorin
 
-The durable Zorin overlay requires explicit Nano and Turbo image selections and
-never builds or pulls them. Missing selections stop Compose configuration.
-Verify the full running image ID and the recorded patched package versions using
+The durable Zorin overlay retains nonblocking defaults and never builds or pulls
+Chatterbox images. Before a selected Chatterbox release, use the opt-in preflight
+to require its explicit image variable and verify the approved local image ID.
+Verify the running image and recorded patched package versions using
 [the provenance procedure](CHATTERBOX-IMAGE-PROVENANCE.md). Local tags remain
 mutable and require a protected release receipt. A fresh security scan and
 speech acceptance remain separate release gates.

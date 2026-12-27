@@ -26,8 +26,11 @@ def collect(container, run=docker_output):
         raise RuntimeError("Invalid container image ID")
     inspected = run(["image", "inspect", "--format", "{{.Id}}", image])
     code = (
-        "import importlib.metadata as m,json; "
-        f"print(json.dumps({{n:m.version(n) for n in {tuple(REQUIRED_PACKAGES)!r}}}))"
+        "import importlib.metadata as m,json\n"
+        "def version(n):\n"
+        "    try: return m.version(n)\n"
+        "    except m.PackageNotFoundError: return None\n"
+        f"print(json.dumps({{n:version(n) for n in {tuple(REQUIRED_PACKAGES)!r}}}))"
     )
     packages = json.loads(run(["exec", container, "python", "-c", code]))
     if run(inspect) != image:

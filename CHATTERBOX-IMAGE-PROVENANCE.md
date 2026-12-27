@@ -1,10 +1,11 @@
 # Chatterbox image provenance on Zorin
 
 The durable [Zorin overlay](docker-compose.zorin-audio.yml) removes the build
-context and sets `pull_policy: never` for Nano and Turbo. Both image variables
-must be supplied explicitly. Compose interpolates inactive profiles too. A
-missing variable now stops configuration instead of silently selecting an old
-fallback. These settings require an existing local image and do not fetch updates.
+context and sets `pull_policy: never` for Nano and Turbo. Its fallback images
+remain available for normal Compose interpolation. Compose interpolates inactive
+profiles too, so required variables in the shared overlay would block unrelated
+services. Before a Chatterbox release, run the opt-in preflight for each selected
+engine with its explicitly approved local image ID.
 
 An expired temporary Compose file in container metadata describes the invocation
 that created that container. It does not establish the configuration for a
@@ -14,6 +15,21 @@ before any separately authorized deployment. A local tag can move, so compare
 the full image ID as well as the tag. Keep Nano and Turbo separate because their
 wrappers differ. See [the remediation record](STARLETTE-REMEDIATION.md) for the
 historical candidate IDs and listening gates.
+
+## Selected-engine preflight
+
+```powershell
+python scripts/preflight_chatterbox_image.py --service chatterbox-nano --expected-image $ApprovedNanoImageId
+python scripts/preflight_chatterbox_image.py --service chatterbox-tts --expected-image $ApprovedTurboImageId
+```
+
+Run from the checkout with the same Compose environment as the intended release.
+The preflight requires the selected engine's explicit variable, checks the durable
+three-file merge for disabled builds and pulls, and compares the resolved local
+image ID with the approved receipt. It does not check the other engine's variable.
+It is opt-in and is not called by the general deploy script. General deployments
+therefore remain possible without either variable. A preflight success is a
+point-in-time check. Keep the approved selection unchanged through release.
 
 ## Read-only receipt
 
@@ -70,5 +86,16 @@ python -m pytest tests/test_chatterbox_image_provenance.py tests/test_zorin_chat
 
 The Compose test uses an empty environment file and checks the tracked merge
 without starting containers, building images or pulling them. It also checks
-the missing-variable failure. Docker Compose with `!reset` support is required
+that an absent variable leaves unrelated profiles usable. Mocked preflight tests
+cover missing selections, image mismatches and unsafe pull policies. Docker Compose with `!reset` support is required
 for the merge test.
+
+## 27 December read-only verification
+
+On Zorin, both explicit image variables were absent. The implicit rebuild
+configuration and the tracked three-file overlay each resolved to the running
+image for both engines, with builds disabled and pulls set to never. This proves
+the sampled configuration matches the running images. It does not prove the
+fallbacks will remain stable. The scoped package check did not match the recorded
+patched baseline for either engine. No fresh Arcane report was verified. No
+services, builds, scans or deployments were changed.
