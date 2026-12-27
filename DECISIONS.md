@@ -2195,4 +2195,11 @@ Deepgram Aura-2 is integrated as a first-class cloud TTS engine via `tts-proxy`:
 - **Audition Previews**: Previews for the 5 registered Aura-2 voices are pre-generated on canonical `SAMPLE_TEXT` and persisted to `/data/previews/` so the Voice selector plays instantly with zero cold generation.
 - **Settings Management**: Users enter their `DEEPGRAM_API_KEY` under **Settings → API Keys** with a live connectivity test endpoint (`/api/settings/test_deepgram`).
 
+## Chatterbox local image selection on Zorin
 
+The durable Zorin overlay requires explicit Nano and Turbo image selections and
+never builds or pulls them. Missing selections stop Compose configuration.
+Verify the full running image ID and the recorded patched package versions using
+[the provenance procedure](CHATTERBOX-IMAGE-PROVENANCE.md). Local tags remain
+mutable and require a protected release receipt. A fresh security scan and
+speech acceptance remain separate release gates.

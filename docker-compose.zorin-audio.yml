@@ -1,5 +1,7 @@
 # Apply only in the Zorin audiobook checkout. Its .env selects the local images
 # that have passed the speech and rollback gates on that host.
+# Chatterbox image variables are required even for inactive profiles because
+# Compose interpolates the entire file. See CHATTERBOX-IMAGE-PROVENANCE.md.
 services:
   reverb:
     image: "${ZORIN_REVERB_IMAGE:-epub-to-audiobook-reverb:latest}"
@@ -13,10 +15,10 @@ services:
     image: "${ZORIN_KOKORO_IMAGE:-ghcr.io/remsky/kokoro-fastapi-cpu:v0.2.2}"
     pull_policy: never
   chatterbox-nano:
-    image: "${ZORIN_CHATTERBOX_NANO_IMAGE:-ghcr.io/davedavedavenm/epub-to-audiobook-chatterbox:latest}"
+    image: "${ZORIN_CHATTERBOX_NANO_IMAGE:?Set the verified local Nano image}"
     build: !reset null
     pull_policy: never
   chatterbox-tts:
-    image: "${ZORIN_CHATTERBOX_TURBO_IMAGE:-epub-studio-verified/chatterbox-tts:aa8ab718456d}"
+    image: "${ZORIN_CHATTERBOX_TURBO_IMAGE:?Set the verified local Turbo image}"
     build: !reset null
     pull_policy: never
